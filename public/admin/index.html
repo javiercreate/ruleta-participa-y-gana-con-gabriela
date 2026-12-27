@@ -82,7 +82,13 @@
     <!-- Números y pagos -->
     <section id="panel-numeros" class="admin-panel">
       <div class="admin-tarjeta">
-        <h2>Números de la rifa</h2>
+        <div class="admin-tarjeta-cabecera">
+          <h2>Números de la rifa</h2>
+          <div class="vista-toggle" role="group" aria-label="Forma de ver los números">
+            <button id="btn-vista-listado" class="btn-admin vista-btn activo" type="button" data-vista="listado" aria-pressed="true">Listado</button>
+            <button id="btn-vista-mosaico" class="btn-admin vista-btn" type="button" data-vista="mosaico" aria-pressed="false">Mosaico</button>
+          </div>
+        </div>
         <p class="ayuda">Busca por número, nombre o teléfono, o filtra por estado.</p>
         <div class="buscador">
           <input id="buscar-numeros" type="search" maxlength="60"

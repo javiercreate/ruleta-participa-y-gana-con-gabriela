@@ -29,6 +29,15 @@
   let avisoTimer = null;
   let buscarTimer = null;
   let currentTab = 'resumen';
+  let vistaNumeros = 'listado';
+  let ultimosNumeros = [];
+
+  try {
+    const guardada = localStorage.getItem('admin-vista-numeros');
+    if (guardada === 'listado' || guardada === 'mosaico') vistaNumeros = guardada;
+  } catch {
+    // Sin almacenamiento local: se usa la vista de listado.
+  }
 
   /* ---------------------------------------------------------------- */
   /* Utilidades                                                       */
@@ -455,8 +464,14 @@
 
   function renderNumeros(numeros) {
     const cont = $('#tabla-numeros');
+    ultimosNumeros = numeros;
+    cont.classList.toggle('en-mosaico', vistaNumeros === 'mosaico');
     if (!numeros.length) {
       cont.innerHTML = '<div class="tabla-vacia">No se encontraron números con ese filtro.</div>';
+      return;
+    }
+    if (vistaNumeros === 'mosaico') {
+      renderMosaicoNumeros(cont, numeros);
       return;
     }
     const filas = numeros
@@ -498,6 +513,47 @@
       '<thead><tr><th>Número</th><th>Estado</th><th>Nombre</th><th>Teléfono</th><th>Detalle</th><th>Acciones</th></tr></thead>' +
       '<tbody>' + filas + '</tbody>' +
       '</table>';
+  }
+
+  function renderMosaicoNumeros(cont, numeros) {
+    const botones = numeros
+      .map((n) => {
+        const titulo =
+          'Número ' + n.numero + ': ' + n.estado +
+          (n.nombre ? ' · ' + n.nombre : '') +
+          (n.telefono ? ' · ' + n.telefono : '');
+        return (
+          '<button class="mosaico-num mosaico-' + esc(n.estado) + '" type="button"' +
+          ' data-accion="tile" data-numero="' + esc(n.numero) + '" data-estado="' + esc(n.estado) + '"' +
+          ' title="' + esc(titulo) + '" aria-label="' + esc(titulo) + '">' +
+          '<span>' + esc(n.numero) + '</span>' +
+          '</button>'
+        );
+      })
+      .join('');
+    cont.innerHTML =
+      '<div class="mosaico-leyenda">' +
+      '<span><i class="punto libre"></i>Libre</span>' +
+      '<span><i class="punto apartado"></i>Apartado</span>' +
+      '<span><i class="punto vendido"></i>Vendido</span>' +
+      '<span class="mosaico-pista">Toca un número libre para venderlo a mano, o uno apartado o vendido para ver su detalle.</span>' +
+      '</div>' +
+      '<div class="mosaico-numeros">' + botones + '</div>';
+  }
+
+  function activarVistaNumeros(vista) {
+    vistaNumeros = vista === 'mosaico' ? 'mosaico' : 'listado';
+    try {
+      localStorage.setItem('admin-vista-numeros', vistaNumeros);
+    } catch {
+      // Sin almacenamiento local: solo cambia en esta sesión.
+    }
+    document.querySelectorAll('.vista-btn').forEach((btn) => {
+      const activo = btn.dataset.vista === vistaNumeros;
+      btn.classList.toggle('activo', activo);
+      btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    });
+    renderNumeros(ultimosNumeros);
   }
 
   async function cargarNumeros() {
@@ -913,10 +969,26 @@
       }
     });
     $('#filtro-estado').addEventListener('change', cargarNumeros);
+    document.querySelectorAll('.vista-btn').forEach((btn) => {
+      btn.addEventListener('click', () => activarVistaNumeros(btn.dataset.vista));
+    });
     $('#tabla-numeros').addEventListener('click', (ev) => {
       const btn = ev.target.closest('button[data-accion]');
       if (!btn) return;
       const numero = Number(btn.dataset.numero);
+      if (btn.dataset.accion === 'tile') {
+        if (btn.dataset.estado === 'libre') {
+          $('#manual-numero').value = String(numero);
+          $('#manual-nombre').focus();
+          $('#form-manual').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          $('#buscar-numeros').value = String(numero);
+          activarVistaNumeros('listado');
+          cargarNumeros();
+          $('#tabla-numeros').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
       if (btn.dataset.accion === 'manual-preset') {
         $('#manual-numero').value = String(numero);
         $('#manual-nombre').focus();
@@ -954,6 +1026,11 @@
   }
 
   async function iniciar() {
+    document.querySelectorAll('.vista-btn').forEach((btn) => {
+      const activo = btn.dataset.vista === vistaNumeros;
+      btn.classList.toggle('activo', activo);
+      btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    });
     enlazar();
     try {
       const sesion = await api('/api/admin/session');

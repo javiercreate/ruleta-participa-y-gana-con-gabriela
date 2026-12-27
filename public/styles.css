@@ -1303,6 +1303,104 @@ body.admin {
   font-weight: 900;
 }
 
+.admin-tarjeta-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.admin-tarjeta-cabecera h2 {
+  margin: 0;
+}
+
+.vista-toggle {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.vista-btn.activo {
+  background: var(--negro);
+  color: var(--blanco);
+}
+
+#tabla-numeros.en-mosaico {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.mosaico-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gris);
+}
+
+.mosaico-leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mosaico-leyenda .mosaico-pista {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.mosaico-numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+}
+
+.mosaico-num {
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--negro);
+  border-radius: 10px;
+  background: var(--blanco);
+  color: var(--negro);
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.mosaico-num:hover {
+  box-shadow: 0 2px 0 var(--negro);
+}
+
+.mosaico-num.mosaico-apartado {
+  background: var(--dorado);
+  color: var(--negro);
+}
+
+.mosaico-num.mosaico-vendido {
+  background: var(--plateado);
+  color: var(--blanco);
+  border-color: var(--gris);
+}
+
+@media (min-width: 1200px) {
+  .mosaico-numeros {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  }
+
+  .mosaico-num {
+    font-size: 20px;
+  }
+}
+
 .admin-form-grid {
   display: grid;
   grid-template-columns: 1fr;
