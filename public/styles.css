@@ -1414,6 +1414,41 @@ body.admin {
   gap: 8px;
 }
 
+.ayuda-bloque {
+  border: 2px solid var(--negro);
+  border-radius: 12px;
+  background: var(--blanco);
+  padding: 10px 14px;
+  margin-top: 10px;
+}
+
+.ayuda-bloque summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.ayuda-bloque[open] summary {
+  margin-bottom: 8px;
+}
+
+.ayuda-bloque ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.ayuda-bloque ul ul {
+  margin-top: 6px;
+  padding-left: 18px;
+  list-style: circle;
+}
+
 .mosaico-num {
   aspect-ratio: 1 / 1;
   min-width: 0;

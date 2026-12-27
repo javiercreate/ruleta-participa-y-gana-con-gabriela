@@ -54,6 +54,7 @@
       <button class="admin-tab" type="button" data-tab="compradores">Compradores</button>
       <button class="admin-tab" type="button" data-tab="ajustes">Ajustes</button>
       <button class="admin-tab" type="button" data-tab="qr">Código QR</button>
+      <button class="admin-tab" type="button" data-tab="ayuda">Ayuda</button>
     </nav>
 
     <p id="aviso-global" class="aviso-admin" role="status" hidden></p>
@@ -276,6 +277,162 @@
             <button id="btn-guardar-ajustes" class="btn-admin primario" type="submit">Guardar ajustes</button>
           </div>
         </form>
+      </div>
+    </section>
+
+    <!-- Ayuda -->
+    <section id="panel-ayuda" class="admin-panel">
+      <div class="admin-tarjeta">
+        <h2>Ayuda: cómo usar el panel</h2>
+        <p class="ayuda">
+          Aquí se explica qué hace cada pestaña y cada recuadro del panel. Toca un título para abrir
+          o cerrar su explicación.
+        </p>
+
+        <details class="ayuda-bloque" open>
+          <summary>Cómo funciona la rifa (lo básico)</summary>
+          <ul>
+            <li>La rifa tiene 1000 números, del 1 al 1000.</li>
+            <li>Un número puede estar en tres estados: <strong>Libre</strong> (nadie lo ha tomado),
+              <strong>Apartado</strong> (alguien lo reservó y falta confirmar el pago) o
+              <strong>Vendido</strong> (pago confirmado).</li>
+            <li>El comprador aparta un número y tiene 30 minutos para pagar. Si el pago no se
+              confirma en ese tiempo, el número se libera solo.</li>
+            <li>Cuando confirmas un pago, el número queda vendido y el comprador recibe 1 giro
+              en la ruleta de premios.</li>
+            <li>Los premios que entrega la ruleta dependen de su peso (probabilidad) y de su tope
+              diario.</li>
+            <li>Al final se hace un sorteo entre todos los números vendidos para elegir al ganador
+              de la rifa.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Botones de la parte de arriba</summary>
+          <ul>
+            <li><strong>Ver página:</strong> abre la página que ven los clientes en otra pestaña.</li>
+            <li><strong>Actualizar:</strong> vuelve a cargar los datos de la pestaña en la que estás.</li>
+            <li><strong>Cerrar sesión:</strong> sale del panel. Úsalo cuando termines, sobre todo en
+              una computadora o celular que no es tuyo.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Pestaña «Resumen»</summary>
+          <ul>
+            <li><strong>Los contadores de arriba:</strong> «Vendidos» muestra los números vendidos
+              sobre el total; «Apartados» los que esperan pago; «Libres» los que se pueden comprar;
+              «Ingresos» el dinero de los vendidos (o «Pendiente» si falta el precio del número);
+              «Compradores registrados» las personas anotadas; «Giros hoy» y «Premios hoy» la
+              actividad de la ruleta del día; «Números gratis últimas 100 jugadas» controla el
+              límite de premios de número gratis.</li>
+            <li><strong>Pagos por confirmar:</strong> aquí aparecen los números apartados. Revisa que
+              el pago haya llegado y pulsa «Confirmar pago» para marcarlo como vendido. Si el pago
+              no llegó, pulsa «Rechazar» para liberar el número. Arriba de cada uno se ve el tiempo
+              que falta para que venza.</li>
+            <li><strong>Último sorteo final:</strong> muestra el resultado del último sorteo grande
+              entre los números vendidos.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Pestaña «Números y pagos»</summary>
+          <ul>
+            <li><strong>Números de la rifa:</strong> es la lista completa de los 1000 números.
+              <ul>
+                <li><strong>Listado:</strong> muestra una tabla con número, estado, nombre, teléfono,
+                  detalle y acciones.</li>
+                <li><strong>Mosaico:</strong> muestra los números como cuadritos grandes. Blanco es
+                  libre, dorado es apartado y plateado es vendido. Toca un número para ver su
+                  información y sus acciones (Confirmar, Rechazar o Vender a mano).</li>
+                <li><strong>Buscador:</strong> escribe un número, un nombre o un teléfono para
+                  encontrar rápido un registro.</li>
+                <li><strong>Filtro por estado:</strong> muestra solo los libres, solo los apartados,
+                  solo los vendidos o todos.</li>
+                <li><strong>Vender a mano:</strong> lleva el número al formulario «Agregar data
+                  vieja» para registrarlo como vendido.</li>
+              </ul>
+            </li>
+            <li><strong>Sorteo final entre los vendidos:</strong> elige al azar un número vendido.
+              Es el sorteo grande de la rifa. Se puede repetir si lo necesitas.</li>
+            <li><strong>Agregar data vieja (un número):</strong> registra un número que ya se vendió
+              antes, con el nombre y teléfono del comprador. No da giro en la ruleta porque es una
+              venta anterior.</li>
+            <li><strong>Importar lista de data vieja:</strong> registra varios números vendidos de
+              una sola vez. Escribe una línea por número con el formato
+              <strong>número, nombre, teléfono</strong>. Ejemplo: <strong>25, María Pérez,
+              04141234567</strong>. Los números que ya están vendidos o apartados se omiten.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Pestaña «Premios»</summary>
+          <ul>
+            <li><strong>Peso:</strong> mientras más grande, más probable es que salga ese premio.
+              El porcentaje se reparte entre todos los premios activos.</li>
+            <li><strong>Tope diario:</strong> máximo de veces que ese premio puede salir en un día.
+              Si se deja vacío, no tiene límite. Al llegar al tope, ese premio deja de salir y en
+              su lugar sale «Sigue participando».</li>
+            <li><strong>Activo:</strong> si se desmarca, el premio no sale en la ruleta.</li>
+            <li><strong>Regla fija:</strong> en cada grupo de 100 giros pueden salir como máximo
+              2 premios de «Número gratis».</li>
+            <li><strong>Agregar premio:</strong> crea un premio nuevo con su nombre, tipo, peso, tope
+              diario y estado. El tipo indica qué entrega el premio (número gratis, producto,
+              descuento, giro extra, etc.).</li>
+            <li>En cada premio puedes cambiar los datos y pulsar «Guardar», o eliminarlo.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Pestaña «Compradores»</summary>
+          <ul>
+            <li><strong>Buscador:</strong> encuentra a una persona por su nombre o teléfono.</li>
+            <li><strong>Tabla:</strong> muestra los compradores y participantes con sus números.
+              Puedes cambiar el nombre, el teléfono o los giros disponibles y pulsar «Guardar».</li>
+            <li><strong>Descargar CSV (WhatsApp):</strong> descarga una lista con los teléfonos para
+              avisar de la próxima rifa por WhatsApp.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Pestaña «Ajustes»</summary>
+          <ul>
+            <li><strong>Nombre de la marca:</strong> nombre que aparece en la página.</li>
+            <li><strong>Nombre del sorteo final:</strong> título del sorteo grande.</li>
+            <li><strong>Premio de la rifa:</strong> describe el premio que se sortea entre los
+              números vendidos.</li>
+            <li><strong>Precio del número:</strong> cuánto cuesta cada número. Sirve para calcular
+              los ingresos.</li>
+            <li><strong>WhatsApp de Gabriela:</strong> número con código de país (por ejemplo,
+              584141234567). Es el contacto que ven los clientes.</li>
+            <li><strong>Datos de pago:</strong> pago móvil, banco, cuenta y titular que se muestran
+              al comprador al apartar un número.</li>
+            <li>Si un campo se deja vacío, la página muestra «pendiente». Pulsa «Guardar ajustes»
+              al terminar.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Pestaña «Código QR»</summary>
+          <ul>
+            <li>Muestra el código QR y el enlace de la rifa para compartirlos con los clientes.</li>
+            <li><strong>Imprimir QR:</strong> abre la impresión para imprimir el código.</li>
+            <li><strong>Abrir la página:</strong> abre la página del cliente en otra pestaña.</li>
+          </ul>
+        </details>
+
+        <details class="ayuda-bloque">
+          <summary>Orden recomendado para empezar</summary>
+          <ul>
+            <li>1. Revisa y completa la pestaña «Ajustes».</li>
+            <li>2. Registra las ventas anteriores en «Números y pagos» con «Agregar data vieja» o
+              «Importar lista de data vieja».</li>
+            <li>3. Revisa los premios de la ruleta en la pestaña «Premios».</li>
+            <li>4. Comparte el enlace o el código QR de la pestaña «Código QR».</li>
+            <li>5. Durante la rifa, entra a «Resumen» para confirmar los pagos por confirmar.</li>
+            <li>6. Al cerrar las ventas, usa «Hacer sorteo final» en «Números y pagos».</li>
+          </ul>
+        </details>
       </div>
     </section>
 
