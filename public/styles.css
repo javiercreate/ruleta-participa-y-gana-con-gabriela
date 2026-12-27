@@ -1659,6 +1659,97 @@ body.admin {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Vista de escritorio: cuadrícula amplia de los 1000 números          */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 900px) {
+  body.cliente .app {
+    max-width: 1440px;
+  }
+
+  .app > .pantalla:not(#pantalla-inicio) {
+    max-width: 540px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  #pantalla-inicio {
+    padding: 24px 32px 32px;
+  }
+
+  #pantalla-inicio .cabecera-marca,
+  #pantalla-inicio .portada-rifa,
+  #pantalla-inicio .banner-sesion,
+  #pantalla-inicio .resumen-numeros,
+  #pantalla-inicio .leyenda,
+  #pantalla-inicio .buscador-numeros,
+  #pantalla-inicio .aviso-info,
+  #pantalla-inicio .nota-pie {
+    width: 100%;
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  #pantalla-inicio .cabecera-marca {
+    margin-bottom: 18px;
+  }
+
+  #pantalla-inicio .portada-rifa {
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+
+  #pantalla-inicio .premio-rifa {
+    font-size: 34px;
+  }
+
+  #pantalla-inicio .texto-rifa {
+    font-size: 17px;
+  }
+
+  #pantalla-inicio .resumen-numeros {
+    gap: 12px;
+  }
+
+  #pantalla-inicio .contador-chip strong {
+    font-size: 28px;
+  }
+
+  #pantalla-inicio .leyenda {
+    font-size: 14px;
+  }
+
+  #pantalla-inicio .grid-numeros {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 6px;
+  }
+
+  #pantalla-inicio .num-btn {
+    font-size: 17px;
+    border-radius: 9px;
+  }
+
+  #pantalla-inicio .num-btn.num-libre:hover {
+    background: var(--rosa-claro);
+  }
+}
+
+@media (min-width: 1700px) {
+  body.cliente .app {
+    max-width: 1800px;
+  }
+
+  #pantalla-inicio .grid-numeros {
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  }
+
+  #pantalla-inicio .num-btn {
+    font-size: 19px;
+  }
+}
+
 @media (max-width: 360px) {
   .marca-texto strong {
     font-size: 17px;
