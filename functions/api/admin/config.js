@@ -3,7 +3,9 @@ import {
   adminGuard,
   getConfig,
   json,
-  MAX_RONDAS_EXTRA,
+  limpiarTexto,
+  parsePrecio,
+  normalizarWhatsapp,
   toErrorResponse,
   methodNotAllowed,
 } from '../../../lib/core.js';
@@ -35,29 +37,36 @@ export async function onRequest(context) {
       throw new ApiError(400, 'sorteo_invalido', 'El nombre del sorteo debe tener entre 1 y 80 caracteres.');
     }
 
-    const giros_base = Number(body?.giros_base);
-    const max_giros_dia = Number(body?.max_giros_dia);
-    if (!Number.isInteger(giros_base) || giros_base < 1 || giros_base > 10) {
-      throw new ApiError(400, 'giros_invalidos', 'Los giros base por día deben ser un entero entre 1 y 10.');
+    const rifa_premio = limpiarTexto(body?.rifa_premio, 160);
+    const datos_pago = limpiarTexto(body?.datos_pago, 1200);
+
+    const precioRaw = String(body?.precio_numero ?? '').trim();
+    let precio = null;
+    if (precioRaw !== '') {
+      precio = parsePrecio(precioRaw);
+      if (precio === null) {
+        throw new ApiError(400, 'precio_invalido', 'El precio del número debe ser un número mayor o igual a 0, o quedar vacío.');
+      }
     }
-    if (
-      !Number.isInteger(max_giros_dia) ||
-      max_giros_dia < giros_base ||
-      max_giros_dia > giros_base + MAX_RONDAS_EXTRA
-    ) {
-      throw new ApiError(
-        400,
-        'max_invalido',
-        'El máximo de giros por día debe ser igual a los giros base o a los giros base más 1 ronda extra.'
-      );
+
+    const whatsappRaw = String(body?.whatsapp ?? '').trim();
+    let whatsapp = '';
+    if (whatsappRaw !== '') {
+      const normalizado = normalizarWhatsapp(whatsappRaw);
+      if (!normalizado) {
+        throw new ApiError(400, 'whatsapp_invalido', 'Escribe un número de WhatsApp válido (solo números, 10 a 15 dígitos).');
+      }
+      whatsapp = normalizado;
     }
 
     const ahora = new Date().toISOString();
     const entradas = {
       negocio_nombre,
       sorteo_texto,
-      giros_base: String(giros_base),
-      max_giros_dia: String(max_giros_dia),
+      rifa_premio,
+      precio_numero: precio === null ? '' : String(precio),
+      datos_pago,
+      whatsapp,
       actualizado_en: ahora,
     };
     await env.DB.batch(

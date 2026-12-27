@@ -25,7 +25,6 @@ function formatoFecha(iso) {
 
 function csvCell(value) {
   let s = String(value ?? '');
-  // Evita que Excel interprete como fórmula un texto que empiece con = + - @.
   if (/^[=+\-@]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }
@@ -38,13 +37,24 @@ export async function onRequest(context) {
     const day = dayKey();
 
     const res = await env.DB.prepare(
-      `SELECT p.id, p.nombre, p.telefono, p.creado_en, p.ultima_visita, p.giros_totales, p.premios_ganados,
-              (SELECT COALESCE(SUM(d.giros_usados), 0) FROM daily_plays d WHERE d.participant_id = p.id AND d.dia = ?) AS giros_hoy
+      `SELECT p.id, p.nombre, p.telefono, p.creado_en, p.ultima_visita,
+              p.giros_disponibles, p.giros_totales, p.premios_ganados
        FROM participants p
        ORDER BY p.creado_en ASC`
-    )
-      .bind(day)
-      .all();
+    ).all();
+
+    const numerosRes = await env.DB.prepare(
+      `SELECT participant_id, numero, estado, origen
+       FROM numbers
+       WHERE participant_id IS NOT NULL AND estado != 'libre'
+       ORDER BY participant_id, numero ASC`
+    ).all();
+    const numerosPorParticipante = new Map();
+    for (const row of numerosRes.results || []) {
+      const lista = numerosPorParticipante.get(row.participant_id) || [];
+      lista.push(row.estado === 'vendido' ? String(row.numero) : '#' + row.numero + ' (apartado)');
+      numerosPorParticipante.set(row.participant_id, lista);
+    }
 
     const premiosRes = await env.DB.prepare(
       `SELECT participant_id, prize_nombre, COUNT(*) AS veces
@@ -61,7 +71,19 @@ export async function onRequest(context) {
     }
 
     const lineas = [
-      ['Nombre', 'Teléfono', 'Fecha de registro', 'Última visita', 'Giros totales', 'Giros hoy', 'Premios ganados', 'Premios'].map(csvCell).join(','),
+      [
+        'Nombre',
+        'Teléfono',
+        'Fecha de registro',
+        'Última visita',
+        'Números de la rifa',
+        'Giros disponibles',
+        'Giros totales',
+        'Premios ganados',
+        'Premios',
+      ]
+        .map(csvCell)
+        .join(','),
     ];
     for (const p of res.results || []) {
       lineas.push(
@@ -70,8 +92,9 @@ export async function onRequest(context) {
           p.telefono,
           formatoFecha(p.creado_en),
           formatoFecha(p.ultima_visita),
+          (numerosPorParticipante.get(p.id) || []).join(' | '),
+          Number(p.giros_disponibles) || 0,
           Number(p.giros_totales) || 0,
-          Number(p.giros_hoy) || 0,
           Number(p.premios_ganados) || 0,
           (premiosPorParticipante.get(p.id) || []).join(' | '),
         ]
@@ -85,7 +108,7 @@ export async function onRequest(context) {
       status: 200,
       headers: {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': `attachment; filename="participantes-alcosto-${day}.csv"`,
+        'content-disposition': `attachment; filename="compradores-gana-con-gabriela-${day}.csv"`,
         'cache-control': 'no-store',
       },
     });

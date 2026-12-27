@@ -1,13 +1,13 @@
 {
-  "name": "ruleta-participa-y-gana-al-costo",
+  "name": "rifa-gana-con-gabriela",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Ruleta promocional móvil para Contreras Alcosto Minimarket (Cloudflare Pages + D1).",
+  "description": "Rifa de 1000 números con ruleta de premios para Gana con Gabriela (Cloudflare Pages + D1).",
   "scripts": {
     "dev": "wrangler pages dev",
-    "db:local": "wrangler d1 execute ruleta-alcosto --local --file=./schema.sql",
-    "db:remote": "wrangler d1 execute ruleta-alcosto --remote --file=./schema.sql",
+    "db:local": "wrangler d1 execute rifa-gana-con-gabriela --local --file=./schema.sql",
+    "db:remote": "wrangler d1 execute rifa-gana-con-gabriela --remote --file=./schema.sql",
     "deploy": "wrangler pages deploy"
   },
   "devDependencies": {

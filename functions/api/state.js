@@ -1,6 +1,11 @@
 import {
   ensureSchema,
-  dayKey,
+  getConfig,
+  getPremiosRuleta,
+  premiosPublicos,
+  configPublica,
+  liberarVencidos,
+  conteoNumeros,
   json,
   participanteSesionIniciada,
   estadoParticipante,
@@ -13,23 +18,33 @@ export async function onRequest(context) {
   if (request.method !== 'GET') return methodNotAllowed(['GET']);
   try {
     await ensureSchema(env);
+    const nowIso = new Date().toISOString();
+    await liberarVencidos(env, nowIso);
+
+    const [config, premios, conteo] = await Promise.all([
+      getConfig(env),
+      getPremiosRuleta(env),
+      conteoNumeros(env),
+    ]);
+
+    const base = {
+      ok: true,
+      sesion: false,
+      config: configPublica(config),
+      premios: premiosPublicos(premios),
+      conteo,
+    };
+
     const payload = await participanteSesionIniciada(request, env);
-    if (!payload) {
-      return json({ ok: true, sesion: false });
-    }
+    if (!payload) return json(base);
+
     const participante = await env.DB.prepare('SELECT * FROM participants WHERE id = ?')
       .bind(payload.pid)
       .first();
-    if (!participante) return json({ ok: true, sesion: false });
+    if (!participante) return json(base);
 
-    const day = dayKey();
-    await env.DB.prepare(
-      'INSERT OR IGNORE INTO daily_plays (participant_id, dia) VALUES (?, ?)'
-    )
-      .bind(participante.id, day)
-      .run();
-    const estado = await estadoParticipante(env, participante, day);
-    return json({ ok: true, sesion: true, ...estado });
+    const estado = await estadoParticipante(env, participante, nowIso);
+    return json({ ...base, sesion: true, ...estado });
   } catch (err) {
     return toErrorResponse(err);
   }

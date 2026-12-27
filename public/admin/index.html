@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4ead5">
+  <meta name="theme-color" content="#ffffff">
   <meta name="robots" content="noindex, nofollow">
-  <title>Administrador · Ruleta Alcosto</title>
+  <title>Administrador · Gana con Gabriela</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -13,68 +13,155 @@
   <!-- Inicio de sesión -->
   <div id="admin-login" class="admin-login" hidden>
     <div class="marca marca-centrada">
-      <span class="marca-logo" aria-hidden="true">A</span>
+      <span class="marca-logo" aria-hidden="true">G</span>
       <span class="marca-texto">
-        <strong>Alcosto</strong>
-        <span>Minimarket</span>
+        <strong>Gana con Gabriela</strong>
+        <span>Panel de administradora</span>
       </span>
     </div>
-    <h1>Panel de administrador</h1>
-    <p>Ingresa la clave para ver los premios y los participantes.</p>
+    <h1>Panel de Gabriela</h1>
+    <p>Ingresa la clave para administrar números, pagos, premios y compradores.</p>
     <form id="form-login" novalidate>
       <div class="campo">
-        <label for="campo-clave">Clave de administrador</label>
+        <label for="campo-clave">Clave de administradora</label>
         <input id="campo-clave" name="password" type="password" autocomplete="current-password"
                placeholder="Escribe la clave" required>
       </div>
       <p id="error-login" class="aviso-error" role="alert" hidden></p>
       <button id="btn-login" class="btn btn-principal btn-grande" type="submit">Ingresar</button>
     </form>
-    <p class="ayuda">Acceso solo para el dueño del negocio.</p>
+    <p class="ayuda">Acceso solo para Gabriela.</p>
   </div>
 
   <!-- Panel -->
   <div id="admin-app" class="admin-app" hidden>
     <header class="admin-cabecera">
       <div>
-        <h1>Panel de administrador</h1>
-        <p class="admin-sub" id="admin-negocio">Ruleta Alcosto</p>
+        <h1>Panel de Gabriela</h1>
+        <p class="admin-sub" id="admin-negocio">Gana con Gabriela</p>
       </div>
       <div class="admin-cabecera-acciones">
-        <a class="btn-admin" href="/" target="_blank" rel="noopener">Ver ruleta</a>
+        <a class="btn-admin" href="/" target="_blank" rel="noopener">Ver página</a>
+        <button id="btn-actualizar" class="btn-admin" type="button">Actualizar</button>
         <button id="btn-logout" class="btn-admin" type="button">Cerrar sesión</button>
       </div>
     </header>
 
     <nav class="admin-tabs" aria-label="Secciones del panel">
-      <button class="admin-tab activo" type="button" data-tab="premios">Premios</button>
-      <button class="admin-tab" type="button" data-tab="participantes">Participantes</button>
+      <button class="admin-tab activo" type="button" data-tab="resumen">Resumen</button>
+      <button class="admin-tab" type="button" data-tab="numeros">Números y pagos</button>
+      <button class="admin-tab" type="button" data-tab="premios">Premios</button>
+      <button class="admin-tab" type="button" data-tab="compradores">Compradores</button>
       <button class="admin-tab" type="button" data-tab="ajustes">Ajustes</button>
       <button class="admin-tab" type="button" data-tab="qr">Código QR</button>
     </nav>
 
     <p id="aviso-global" class="aviso-admin" role="status" hidden></p>
 
-    <!-- Premios -->
-    <section id="panel-premios" class="admin-panel activo">
+    <!-- Resumen -->
+    <section id="panel-resumen" class="admin-panel activo">
       <div id="admin-stats" class="admin-stats"></div>
-
-      <p class="aviso-admin">
-        Regla fija del juego: en cada grupo de 100 jugadas salen como máximo 5 premios de producto
-        (arroz, refresco o los que marques como «Producto»). Cuando un premio llega a su tope diario,
-        deja de salir y su probabilidad pasa a «Sigue participando».
-      </p>
+      <p id="aviso-pendientes-config" class="aviso-admin" hidden></p>
 
       <div class="admin-tarjeta">
-        <h2>Premios de la ruleta</h2>
+        <h2>Pagos por confirmar</h2>
         <p class="ayuda">
-          Edita el nombre, el tipo, el peso de probabilidad y el tope diario. El peso es relativo:
-          el porcentaje se calcula solo entre todos los premios activos. Cambia los valores y pulsa
-          «Guardar» en cada premio.
+          Cuando confirmas un pago, el número pasa a vendido y el comprador gana 1 giro en la ruleta.
+          Si rechazas, el número se libera. Los apartados vencen solos a los 30 minutos.
         </p>
-        <p id="error-premios" class="aviso-admin error" role="alert" hidden></p>
-        <div id="lista-premios-admin" class="premio-admin"></div>
+        <div id="lista-pendientes"></div>
       </div>
+
+      <div class="admin-tarjeta">
+        <h2>Último sorteo final</h2>
+        <p class="ayuda">El sorteo se hace entre los números vendidos desde la pestaña «Números y pagos».</p>
+        <div id="resultado-sorteo-resumen" class="tabla-vacia">Todavía no se ha hecho el sorteo.</div>
+      </div>
+    </section>
+
+    <!-- Números y pagos -->
+    <section id="panel-numeros" class="admin-panel">
+      <div class="admin-tarjeta">
+        <h2>Números de la rifa</h2>
+        <p class="ayuda">Busca por número, nombre o teléfono, o filtra por estado.</p>
+        <div class="buscador">
+          <input id="buscar-numeros" type="search" maxlength="60"
+                 placeholder="Número, nombre o teléfono" autocomplete="off">
+          <select id="filtro-estado" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+            <option value="libre">Solo libres</option>
+            <option value="apartado">Solo apartados</option>
+            <option value="vendido">Solo vendidos</option>
+          </select>
+          <button id="btn-buscar-numeros" class="btn-admin" type="button">Buscar</button>
+        </div>
+        <p id="error-numeros" class="aviso-admin error" role="alert" hidden></p>
+        <div id="tabla-numeros" class="tabla-scroll"></div>
+      </div>
+
+      <div class="admin-tarjeta">
+        <h2>Sorteo final entre los vendidos</h2>
+        <p class="ayuda">Elige al azar un número vendido en el servidor. Puedes repetirlo si lo necesitas.</p>
+        <button id="btn-sorteo" class="btn-admin primario" type="button">Hacer sorteo final</button>
+        <div id="resultado-sorteo" class="resultado-sorteo" hidden></div>
+      </div>
+
+      <div class="admin-tarjeta">
+        <h2>Agregar data vieja (un número)</h2>
+        <p class="ayuda">
+          Marca un número como vendido con el nombre y teléfono del comprador. No se le asigna giro
+          porque es una venta anterior. Ese número deja de estar disponible.
+        </p>
+        <form id="form-manual" novalidate>
+          <div class="admin-form-grid">
+            <div class="admin-campo">
+              <label for="manual-numero">Número (1 al 1000)</label>
+              <input id="manual-numero" type="number" min="1" max="1000" step="1" required>
+            </div>
+            <div class="admin-campo">
+              <label for="manual-nombre">Nombre del comprador</label>
+              <input id="manual-nombre" type="text" maxlength="60" required>
+            </div>
+            <div class="admin-campo">
+              <label for="manual-telefono">Teléfono del comprador</label>
+              <input id="manual-telefono" type="tel" inputmode="numeric" maxlength="20" required>
+            </div>
+          </div>
+          <p id="error-manual" class="aviso-admin error" role="alert" hidden></p>
+          <div class="premio-admin-acciones" style="margin-top: 12px;">
+            <button class="btn-admin primario" type="submit">Marcar como vendido</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-tarjeta">
+        <h2>Importar lista de data vieja</h2>
+        <p class="ayuda">
+          Escribe una línea por número con este formato: <strong>numero, nombre, telefono</strong>.
+          Ejemplo: <strong>25, María Pérez, 04141234567</strong>. Se pueden separar con coma, punto y coma o tabulación.
+          Los números ya vendidos o apartados se omiten.
+        </p>
+        <div class="admin-campo">
+          <label for="texto-importar">Lista de números vendidos</label>
+          <textarea id="texto-importar" placeholder="25, María Pérez, 04141234567&#10;26, José García, 04241234567"></textarea>
+        </div>
+        <p id="error-importar" class="aviso-admin error" role="alert" hidden></p>
+        <div class="premio-admin-acciones" style="margin-top: 10px;">
+          <button id="btn-importar" class="btn-admin primario" type="button">Importar lista</button>
+        </div>
+        <div id="resultado-importar" class="resultado-sorteo" hidden></div>
+      </div>
+    </section>
+
+    <!-- Premios -->
+    <section id="panel-premios" class="admin-panel">
+      <p class="ayuda">
+        Regla fija: máximo 2 premios de «Número gratis» en cada grupo de 100 giros. Cada premio puede
+        tener un tope diario editable; al llegar al tope deja de salir y su probabilidad pasa a
+        «Sigue participando». El peso es relativo: el porcentaje se calcula entre todos los premios activos.
+      </p>
+      <p id="error-premios" class="aviso-admin error" role="alert" hidden></p>
+      <div id="lista-premios-admin" class="premio-admin"></div>
 
       <div class="admin-tarjeta">
         <h2>Agregar premio</h2>
@@ -88,9 +175,13 @@
             <div class="admin-campo">
               <label for="nuevo-tipo">Tipo</label>
               <select id="nuevo-tipo">
-                <option value="ticket">Ticket para la rifa</option>
-                <option value="ronda">Ronda extra (giro)</option>
-                <option value="producto">Producto</option>
+                <option value="numero_gratis">Número gratis en la rifa</option>
+                <option value="numero_extra">Número extra si compra otro</option>
+                <option value="descuento_numero">Descuento en el próximo número</option>
+                <option value="producto_ropa">Producto de ropa</option>
+                <option value="producto_cuidado">Producto de cuidado o maquillaje</option>
+                <option value="credito_hogar">Descuento en línea blanca o crédito del hogar</option>
+                <option value="ronda">Gira otra vez (giro extra)</option>
                 <option value="nada">Sigue participando</option>
               </select>
             </div>
@@ -111,87 +202,88 @@
           </div>
           <p id="error-nuevo-premio" class="aviso-admin error" role="alert" hidden></p>
           <div>
-            <button class="btn-admin verde" type="submit">Agregar premio</button>
+            <button class="btn-admin primario" type="submit">Agregar premio</button>
           </div>
         </form>
       </div>
     </section>
 
-    <!-- Participantes -->
-    <section id="panel-participantes" class="admin-panel">
+    <!-- Compradores -->
+    <section id="panel-compradores" class="admin-panel">
       <div class="admin-tarjeta">
-        <h2>Participantes registrados</h2>
-        <p class="ayuda" id="participantes-resumen">Cargando participantes…</p>
+        <h2>Compradores y participantes</h2>
+        <p class="ayuda" id="compradores-resumen">Cargando compradores…</p>
         <div class="buscador">
-          <input id="buscar-participantes" type="search" maxlength="60"
+          <input id="buscar-compradores" type="search" maxlength="60"
                  placeholder="Buscar por nombre o teléfono" autocomplete="off">
-          <button id="btn-buscar" class="btn-admin" type="button">Buscar</button>
-          <button id="btn-exportar" class="btn-admin verde" type="button">Descargar CSV</button>
+          <button id="btn-buscar-compradores" class="btn-admin" type="button">Buscar</button>
+          <button id="btn-exportar" class="btn-admin primario" type="button">Descargar CSV (WhatsApp)</button>
         </div>
-        <p id="error-participantes" class="aviso-admin error" role="alert" hidden></p>
-        <div id="tabla-participantes" class="tabla-scroll"></div>
+        <p class="ayuda">
+          Edita el nombre, el teléfono o los giros disponibles de cada comprador y pulsa «Guardar».
+          Descarga el CSV para avisar de la próxima rifa por WhatsApp.
+        </p>
+        <p id="error-compradores" class="aviso-admin error" role="alert" hidden></p>
+        <div id="tabla-compradores" class="tabla-scroll"></div>
       </div>
     </section>
 
     <!-- Ajustes -->
     <section id="panel-ajustes" class="admin-panel">
       <div class="admin-tarjeta">
-        <h2>Ajustes del juego</h2>
+        <h2>Ajustes de la rifa</h2>
         <p class="ayuda">
-          Estos textos y límites se aplican a todos los clientes sin tocar código.
+          Aquí se editan el premio de la rifa, el precio del número, los datos de pago y el WhatsApp.
+          Deja un campo vacío si todavía no lo tienes: la página mostrará «pendiente».
         </p>
         <form id="form-ajustes" novalidate>
           <div class="admin-form-grid">
             <div class="admin-campo">
-              <label for="ajuste-negocio">Nombre del negocio (se muestra en el registro)</label>
+              <label for="ajuste-negocio">Nombre de la marca</label>
               <input id="ajuste-negocio" type="text" maxlength="80" required>
             </div>
             <div class="admin-campo">
-              <label for="ajuste-sorteo">Nombre del sorteo (texto editable)</label>
+              <label for="ajuste-sorteo">Nombre del sorteo final</label>
               <input id="ajuste-sorteo" type="text" maxlength="80" required>
             </div>
             <div class="admin-campo">
-              <label for="ajuste-giros-base">Giros base por día y por teléfono</label>
-              <input id="ajuste-giros-base" type="number" min="1" max="10" step="1" required>
+              <label for="ajuste-rifa-premio">Premio de la rifa (editable)</label>
+              <input id="ajuste-rifa-premio" type="text" maxlength="160" placeholder="Ejemplo: premio que tú definas">
             </div>
             <div class="admin-campo">
-              <label for="ajuste-max-giros">Máximo de giros por día y por teléfono (giros base o 1 más)</label>
-              <input id="ajuste-max-giros" type="number" min="1" max="11" step="1" required>
+              <label for="ajuste-precio">Precio del número (solo números)</label>
+              <input id="ajuste-precio" type="number" min="0" step="0.01" placeholder="Pendiente">
+            </div>
+            <div class="admin-campo">
+              <label for="ajuste-whatsapp">WhatsApp de Gabriela (con código de país)</label>
+              <input id="ajuste-whatsapp" type="tel" inputmode="numeric" maxlength="20"
+                     placeholder="Ejemplo: 584141234567">
+            </div>
+            <div class="admin-campo">
+              <label for="ajuste-datos-pago">Datos de pago (se muestran al comprador)</label>
+              <textarea id="ajuste-datos-pago" maxlength="1200"
+                        placeholder="Pago móvil, banco, cuenta, titular, etc."></textarea>
             </div>
           </div>
           <p id="error-ajustes" class="aviso-admin error" role="alert" hidden></p>
           <div style="margin-top: 14px;">
-            <button id="btn-guardar-ajustes" class="btn-admin verde" type="submit">Guardar ajustes</button>
+            <button id="btn-guardar-ajustes" class="btn-admin primario" type="submit">Guardar ajustes</button>
           </div>
         </form>
-        <p class="ayuda" style="margin-top: 14px; margin-bottom: 0;">
-          Los giros se cuentan en el servidor por número de teléfono y por día (hora de Venezuela).
-          Cada escaneo da los giros base (2 por defecto). El premio «Una ronda más» suma como máximo
-          1 giro extra en el día, así que el total nunca pasa de 3 con la configuración inicial.
-          Si alguien participó antes y no ganó nada, su probabilidad de ganar un ticket o una ronda
-          extra sube un poco. Si ya ganó un producto, su probabilidad de producto baja durante 7 días.
-        </p>
       </div>
     </section>
 
     <!-- Código QR -->
     <section id="panel-qr" class="admin-panel">
       <div class="admin-tarjeta qr-zona">
-        <h2>Código QR para tus clientes</h2>
-        <p class="ayuda" style="margin-bottom: 4px;">
-          Muéstrale este código al cliente después de su compra. Al escanearlo se abre la ruleta
-          en su celular.
-        </p>
+        <h2>Código QR para compartir</h2>
+        <p class="ayuda">Muestra este código a tus clientes para que abran la rifa en su celular.</p>
         <div id="qr-contenedor" class="qr-caja"></div>
         <p id="qr-url" class="qr-url"></p>
-        <div class="qr-acciones admin-cabecera-acciones">
-          <button id="btn-imprimir-qr" class="btn-admin verde" type="button">Imprimir QR</button>
-          <a id="enlace-ruleta" class="btn-admin" href="/" target="_blank" rel="noopener">Abrir la ruleta</a>
+        <div class="admin-cabecera-acciones" style="justify-content: center;">
+          <button id="btn-imprimir-qr" class="btn-admin primario" type="button">Imprimir QR</button>
+          <a id="enlace-rifa" class="btn-admin" href="/" target="_blank" rel="noopener">Abrir la página</a>
         </div>
-        <p class="ayuda" style="margin-bottom: 0;">
-          El enlace se toma de la dirección donde está abierto este panel. Si publicas la app en
-          Cloudflare Pages, abre el panel con la dirección pública para generar el QR correcto.
-        </p>
       </div>
     </section>
   </div>

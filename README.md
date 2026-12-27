@@ -1,13 +1,14 @@
-# Ruleta «Participa y gana» — Contreras Alcosto Minimarket
+# Gana con Gabriela — Rifa de 1000 números + ruleta de premios
 
-Ruleta promocional móvil. El cliente escanea el QR del cajero, se registra con nombre y teléfono,
-gira dos veces y ve si ganó un premio. Todos los participantes quedan guardados para el gran sorteo.
-El dueño administra premios, probabilidades, topes diarios y participantes desde un panel con clave.
+Sistema completo para la rifa de 1000 números de **Gana con Gabriela**:
+venta y apartado de números, registro por nombre y teléfono, pago con comprobante por WhatsApp,
+confirmación en el panel, ruleta de premios de 6 a 8 segundos, carga de data vieja, base de
+compradores y sorteo final entre los números vendidos.
 
-- **Cliente:** `/`
-- **Administrador:** `/admin`
+- **Compradora:** `/`
+- **Panel de Gabriela:** `/admin`
 - **Tecnología:** sitio estático + Functions de Cloudflare Pages + base de datos D1 (SQLite).
-- **Publicada en:** https://ruleta-participa-y-gana-al-costo.pages.dev (cada push a `main` publica solo).
+- **Base D1 propia:** `rifa-gana-con-gabriela` (separada de la de Alcosto).
 
 ## 1. Correr en local
 
@@ -15,103 +16,149 @@ Requisitos: Node 20 o superior y npm.
 
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # escribe tu clave de administrador en ADMIN_PASSWORD
+cp .dev.vars.example .dev.vars   # escribe tu clave de administradora en ADMIN_PASSWORD
 npm run dev
 ```
 
-- Cliente en la computadora: `http://localhost:8788/`
-- Panel: `http://localhost:8788/admin`
-- En esta carpeta ya existe un `.dev.vars` local con la clave `alcosto-local-2026` (no se sube al repositorio).
-- Para abrirla en tu teléfono, conecta el teléfono a la misma red Wi‑Fi y usa la dirección de red que
-  muestra Wrangler al arrancar, por ejemplo `http://192.168.100.4:8788/` (o abre el panel desde esa
-  misma dirección para generar el QR con esa URL).
-- La base de datos local se crea sola en el primer uso, con los premios iniciales.
+- Compradora en la computadora: `http://localhost:8788/`
+- Panel: `http://localhost:8788/admin/`
+- Esta copia ya trae un `.dev.vars` local con la clave `gabriela-local-2026` (no se sube al repositorio).
+- La base local se crea sola en el primer uso: tablas, 1000 números libres y los premios iniciales.
+- Para abrirla en el teléfono, conecta el teléfono a la misma red Wi-Fi y usa la dirección de red que
+  muestra Wrangler al arrancar (por ejemplo `http://192.168.100.4:8788/`).
 - Para borrar los datos de prueba: detén el servidor y elimina la carpeta `.wrangler/state`.
+- En local la app usa el `database_id` de ejemplo de `wrangler.toml`; no hace falta crearlo para probar.
 
-Prueba rápida del dueño: en `/admin` entra con la clave, edita un premio, revisa «Participantes»,
-descarga el CSV y mira el «Código QR».
+Al entrar por primera vez al panel, ve a **Ajustes** y escribe el premio de la rifa, el precio del
+número, los datos de pago y el WhatsApp de Gabriela. Esos datos no se inventaron: quedan pendientes
+hasta que los configures.
 
-## 2. Reglas implementadas
+Prueba rápida: en `/` elige un número libre, aparta, envía el comprobante, confirma el pago en
+`/admin` y gira la ruleta desde el celular.
 
-- **Registro antes de girar:** nombre y teléfono (sin cédula). El teléfono se normaliza a solo dígitos.
-- **Conteo de giros en el servidor:** el servidor cuenta los giros por teléfono y por día
-  (hora de Venezuela, `America/Caracas`). No depende del navegador ni del caché.
-- **Giros:** 2 base por día (por escaneo); «Una ronda más» suma como máximo 1 giro extra y solo se
-  puede ganar una vez al día. El total por teléfono y por día nunca pasa de 3 (giros base + 1 ronda).
-  En **Ajustes** se editan los giros base y el máximo diario (solo puede ser igual a los giros base
-  o 1 más).
-- **Premios iniciales:** «3 tickets para la rifa del jueves» (ticket), «Una ronda más» (giro extra),
-  «Un kilo de arroz» (producto), «Un refresco» (producto) y «Sigue participando».
-- **Regla fija 5/100:** en cualquier grupo de 100 jugadas seguidas salen como máximo 5 premios de
-  producto. Si se agota, el peso del producto pasa a «Sigue participando».
-- **Topes diarios:** cada premio puede tener tope por día (por defecto 2 por producto). Al llegar al
-  tope, su probabilidad pasa a «Sigue participando».
-- **Equilibrio por persona:** si alguien jugó en días anteriores y no ganó nada, su probabilidad de
-  ticket o ronda extra sube un poco (hasta +45 % según los días seguidos sin ganar). Si ya ganó un
-  producto, su probabilidad de producto baja a la mitad durante 7 días.
-- **Fin:** al agotar los giros la ruleta queda bloqueada; al día siguiente el mismo teléfono vuelve a
-  tener sus 2 giros. Volver a escanear el QR el mismo día no da giros nuevos.
-- **Datos y seguridad:** todo el acceso a datos pasa por las Functions. Las sesiones usan cookies
-  firmadas (HMAC), `HttpOnly` y `SameSite=Lax`; el panel exige clave y las APIs de administrador
-  responden 401 sin sesión. No hay lectura ni escritura pública de la base.
+## 2. Flujo y reglas implementadas
 
-## 3. Subir el código al repositorio
+- **Cuadrícula de 1000 números:** libre, apartado o vendido. Incluye buscador de número y filtro
+  «Ver solo números disponibles».
+- **Apartado:** nombre y teléfono (sin cédula). El número queda apartado 30 minutos. Si no se paga a
+  tiempo, se libera solo en el servidor. El apartado se valida con un `UPDATE` condicional atómico:
+  dos personas no pueden apartar el mismo número a la vez.
+- **Pago:** muestra precio, datos de pago y botón para enviar el comprobante por WhatsApp (los tres
+  son editables en el panel). La pantalla se actualiza sola cuando Gabriela confirma o rechaza.
+- **Confirmación:** al confirmar el pago, el número pasa a vendido y el comprador gana 1 giro por
+  cada número comprado. Un número vendido no se puede volver a apartar ni vender.
+- **Ruleta:** arranca con fuerza, da 9 a 11 vueltas y frena poco a poco en 6.2 a 7.8 segundos.
+  Si cae **Gira otra vez**, suma 1 giro extra (máximo 1 por persona y por día).
+- **Premios iniciales (editables):** número gratis en la rifa, número extra si compra otro,
+  descuento en el próximo número, producto de ropa, producto de cuidado o maquillaje, descuento en
+  línea blanca o crédito del hogar, gira otra vez y sigue participando.
+- **Regla fija 2/100:** como máximo 2 premios de «Número gratis» en cualquier grupo de 100 giros.
+- **Topes diarios:** cada premio tiene tope diario editable. Al llegar al tope deja de salir y su
+  probabilidad pasa a «Sigue participando».
+- **Algoritmo por persona:** historial por teléfono. Si no ha ganado nada, sus premios de
+  consolación suben un poco por cada giro sin ganar (hasta +45 %). Si ya ganó un premio bueno
+  (número gratis o de tienda), su probabilidad de premios buenos baja a la mitad durante 7 días.
+- **Premio:** pantalla clara con el premio en grande y botón para reclamar por WhatsApp.
+- **Panel de Gabriela:** protegido con clave en la variable secreta `ADMIN_PASSWORD`.
+  - Resumen: vendidos, apartados, libres, ingresos, compradores, giros y premios del día.
+  - Pagos por confirmar: confirmar o rechazar cada apartado.
+  - Números y pagos: búsqueda, filtro por estado, confirmar/rechazar y marcar ventas anteriores.
+  - Data vieja: agregar un número vendido uno por uno o importar una lista.
+    Formato de importación: `numero, nombre, telefono` (una línea por número; separador coma,
+    punto y coma o tabulación). Los números ya vendidos o apartados se omiten y se informan.
+  - Sorteo final: elige al azar un número vendido en el servidor y guarda el último resultado.
+  - Premios: editar nombre, tipo, peso, tope diario y estado; agregar o eliminar premios.
+  - Compradores: lista con edición individual de nombre, teléfono y giros disponibles, y descarga
+    en CSV para avisar de la próxima rifa por WhatsApp.
+  - Ajustes: marca, sorteo, premio de la rifa, precio del número, datos de pago y WhatsApp.
+- **Datos y seguridad:** todo pasa por las Functions. Las sesiones usan cookies firmadas (HMAC),
+  `HttpOnly` y `SameSite=Lax`. Las APIs de administradora responden 401 sin sesión. El teléfono y el
+  nombre de los compradores no se exponen en la cuadrícula pública.
 
-El remoto ya está configurado en este proyecto: `origin` →
-`https://github.com/javiercreate/ruleta-participa-y-gana-al-costo-.git`.
+## 3. Subir el código a su repositorio nuevo de GitHub
+
+Esta copia venía con el remoto de Alcosto; se quitó `origin` para no subir nada a ese proyecto por
+error. Crea un repositorio nuevo y vacío en GitHub y luego:
 
 ```bash
+git add -A
+git commit -m "Crea sistema de rifa y ruleta Gana con Gabriela"
+git branch -M main
+git remote add origin https://github.com/TU-USUARIO/TU-REPO-NUEVO.git
 git push -u origin main
 ```
 
-(Si clonas en otra máquina: `git clone https://github.com/javiercreate/ruleta-participa-y-gana-al-costo-.git`.)
+La copia conserva el historial anterior de Alcosto. Si quieres que el repositorio nuevo empiece
+con un historial limpio, antes de lo anterior ejecuta:
 
-## 4. Publicación en Cloudflare Pages
+```bash
+git checkout --orphan gabriela
+git add -A
+git commit -m "Crea sistema de rifa y ruleta Gana con Gabriela"
+git branch -M main
+```
 
-La publicación ya está configurada: el proyecto de Pages está conectado al repositorio y cada push a
-`main` crea un deployment nuevo en https://ruleta-participa-y-gana-al-costo.pages.dev.
+## 4. Qué falta para publicarlo en Cloudflare Pages
 
-Configuración de referencia (ya aplicada):
+1. **Crear la base D1 propia** (requiere tener Wrangler con tu cuenta: `npx wrangler login`):
 
-1. La base D1 `ruleta-alcosto` está creada y su `database_id` está en `wrangler.toml`.
-   Para aplicar el esquema a la base remota: `npm run db:remote` (la app también crea las tablas y
-   los premios iniciales sola en el primer arranque).
-2. Proyecto de Pages conectado a Git: marco de trabajo *None*, directorio de salida `public`
-   (también está en `wrangler.toml`), sin comando de compilación.
-3. Binding D1 `DB` → base `ruleta-alcosto` en **Settings → Bindings**.
-4. Secreto `ADMIN_PASSWORD` en **Settings → Variables and Secrets** (opcional: `SESSION_SECRET`).
-   Sin `ADMIN_PASSWORD` la app muestra un aviso de configuración y no permite jugar ni entrar al panel.
-5. Abre https://ruleta-participa-y-gana-al-costo.pages.dev/admin, entra con la clave y genera el
-   **Código QR** desde esa dirección pública. Imprímelo o muéstralo en el mostrador.
+   ```bash
+   npx wrangler d1 create rifa-gana-con-gabriela
+   ```
 
-Alternativa sin Git: `npm run deploy` (sube `public` y `functions` con Wrangler).
+   Copia el `database_id` que devuelve el comando y reemplaza
+   `database_id = "PENDIENTE-DE-CREAR"` en `wrangler.toml`. Ese es el único dato pendiente de la base.
+2. **Aplicar el esquema a la base remota** (opcional: la app también crea las tablas y siembra los
+   1000 números y los premios iniciales sola en el primer arranque):
 
-## 5. Pendientes y datos por confirmar
+   ```bash
+   npm run db:remote
+   ```
+3. **Crear el proyecto de Cloudflare Pages** conectado al repositorio nuevo de GitHub:
+   - Framework preset: *None*
+   - Build command: vacío
+   - Build output directory: `public` (también está en `wrangler.toml`)
+4. **Binding D1** en el proyecto de Pages: **Settings → Bindings → Add → D1 database**,
+   nombre de variable `DB`, base `rifa-gana-con-gabriela`.
+5. **Secreto de administradora** en **Settings → Variables and Secrets**:
+   `ADMIN_PASSWORD` como *Secret* (obligatorio). Opcional: `SESSION_SECRET`.
+   Sin `ADMIN_PASSWORD` la app muestra un aviso y no permite entrar al panel ni girar.
+6. **Publicar** (cada push a `main` publica solo) y abrir `https://TU-PROYECTO.pages.dev/admin/`,
+   entrar con la clave y configurar **Ajustes**. Desde **Código QR** se genera el QR con la dirección
+   pública para compartirlo.
 
-- **Logo:** se usa el logo circular entregado por el negocio (`public/imagenes/icon-192.png`) en el
-  centro de la ruleta. El encabezado mantiene la marca tipográfica «Alcosto» con la letra A en verde.
-  El banner (`logo-banner.jpg.png`) está guardado sin usar.
-- **Nombre del sorteo:** «gran sorteo del jueves» es editable en **Ajustes**; confírmalo.
-- **«3 tickets para la rifa del jueves»:** se tomó como un premio que entrega 3 tickets. Si son tres
-  premios separados o un solo ticket, se cambia el nombre/peso desde **Premios**.
-- **Topes diarios iniciales:** 2 por producto (arroz y refresco) y regla fija de 5 por cada 100
-  jugadas. Los topes son editables; la regla 5/100 es fija.
-- **Zona horaria:** `America/Caracas` para el corte diario.
-- **Datos que no se usaron:** no se inventaron teléfonos, precios, horarios ni direcciones del negocio.
-- **Texto legal / tratamiento de datos:** falta que el negocio defina si quiere un aviso de privacidad.
-- **Verificación del cliente:** la identidad es el teléfono (sin SMS). Alguien que conozca el teléfono
-  de otra persona podría gastar sus giros; el panel no muestra claves ni probabilidades al público.
-- **Aviso de premios:** la pantalla de premio muestra el texto para el cajero; no hay una pantalla
-  aparte de confirmación en el celular del cajero.
+Alternativa sin Git: `npm run deploy` (necesita el `database_id` real y las variables configuradas).
+
+## 5. Datos pendientes (no inventados)
+
+Estos datos están vacíos y se editan en **Admin → Ajustes**:
+
+- Premio de la rifa.
+- Precio del número (solo el número; no se inventó moneda).
+- Datos de pago (banco, cuenta, pago móvil, titular, etc.).
+- WhatsApp de Gabriela (para comprobantes y reclamos).
+
+También quedan por confirmar con el negocio:
+
+- Pesos iniciales y topes diarios sugeridos de los premios (2 por tienda y por día; edades y
+  probabilidades se cambian en **Premios**).
+- Nombre del sorteo final (por defecto «sorteo final de la rifa»).
+- No se recibió logo: se usa la marca tipográfica «Gana con Gabriela» con la letra G.
+- Aviso legal o de privacidad, si el negocio lo quiere.
+- La identidad es solo el teléfono (sin SMS); quien conozca el teléfono de otra persona podría
+  apartar con ese número, pero no ve datos ajenos ni puede girar los giros de otro sin su sesión.
+- Los números marcados como data vieja no generan giros (son ventas anteriores).
 
 ## Estructura
 
 ```
-public/            Sitio estático (index.html, admin/index.html, app.js, admin.js, styles.css)
-public/vendor/     qrcode.js (qrcode-generator 2.0.4, MIT, Kazuhiko Arase)
-functions/api/     Functions: register, state, prizes, spin y admin/*
-lib/core.js        Reglas del juego, sesiones y acceso a D1
-schema.sql         Esquema de referencia (la app lo crea sola)
-wrangler.toml      Configuración de Cloudflare Pages + binding D1
-.dev.vars.example  Ejemplo de variables locales (copia a .dev.vars)
+public/                 Sitio estático (index.html, admin/index.html, app.js, admin.js, styles.css)
+public/vendor/          qrcode.js (qrcode-generator 2.0.4, MIT, Kazuhiko Arase)
+functions/api/          Functions públicas: state, numbers, reserve, spin, prizes
+functions/api/admin/    Functions del panel: login, logout, session, overview, numbers, prizes,
+                        participants, config, export, draw
+lib/core.js             Reglas, sesiones, acceso a D1 y algoritmo de premios
+schema.sql              Esquema de referencia (la app lo crea sola)
+wrangler.toml           Configuración de Cloudflare Pages + binding D1
+.dev.vars.example       Ejemplo de variables locales (copia a .dev.vars)
 ```

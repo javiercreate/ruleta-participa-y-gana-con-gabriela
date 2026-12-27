@@ -3,13 +3,15 @@ import {
   ensureSchema,
   getConfig,
   dayKey,
+  configPublica,
   json,
   participanteSesionIniciada,
-  calcGiros,
   elegirPremio,
   toErrorResponse,
   methodNotAllowed,
 } from '../../lib/core.js';
+
+const PREMIOS_BUENOS = ['numero_gratis', 'producto_ropa', 'producto_cuidado', 'credito_hogar'];
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -18,98 +20,78 @@ export async function onRequest(context) {
     await ensureSchema(env);
     const sesion = await participanteSesionIniciada(request, env);
     if (!sesion) {
-      throw new ApiError(401, 'sin_sesion', 'Tu sesión terminó. Regístrate de nuevo para girar.');
+      throw new ApiError(401, 'sin_sesion', 'Tu sesión terminó. Regístrate o aparta un número de nuevo.');
     }
 
     const config = await getConfig(env);
     const day = dayKey();
     const nowIso = new Date().toISOString();
 
-    // Crea la fila del día si no existe (por ejemplo, si abrió la app pasada la medianoche).
-    await env.DB.prepare(
-      'INSERT OR IGNORE INTO daily_plays (participant_id, dia) VALUES (?, ?)'
-    )
-      .bind(sesion.pid, day)
-      .run();
-
-    // Reclamo atómico del giro: solo avanza si aún le quedan giros válidos.
-    // Se valida en el servidor por teléfono (participante) y por día.
+    // Reclamo atómico del giro: solo avanza si aún tiene giros disponibles.
     const claim = await env.DB.prepare(
-      `UPDATE daily_plays
-       SET giros_usados = giros_usados + 1
-       WHERE participant_id = ? AND dia = ?
-         AND giros_usados < MIN(giros_extra + ?, ?)`
+      `UPDATE participants
+       SET giros_disponibles = giros_disponibles - 1
+       WHERE id = ? AND giros_disponibles > 0`
     )
-      .bind(sesion.pid, day, config.giros_base, config.max_giros_dia)
+      .bind(sesion.pid)
       .run();
 
     if ((claim.meta?.changes || 0) !== 1) {
-      throw new ApiError(409, 'sin_giros', 'Ya usaste tus giros de hoy. Vuelve mañana para girar otra vez.');
+      const existe = await env.DB.prepare('SELECT id FROM participants WHERE id = ?')
+        .bind(sesion.pid)
+        .first();
+      if (!existe) {
+        throw new ApiError(401, 'sin_sesion', 'Tu sesión terminó. Regístrate o aparta un número de nuevo.');
+      }
+      throw new ApiError(409, 'sin_giros', 'No tienes giros disponibles. Cuando Gabriela confirme tu pago, ganarás tus giros.');
     }
 
-    const [participante, daily] = await Promise.all([
-      env.DB.prepare('SELECT * FROM participants WHERE id = ?').bind(sesion.pid).first(),
-      env.DB.prepare('SELECT * FROM daily_plays WHERE participant_id = ? AND dia = ?')
-        .bind(sesion.pid, day)
-        .first(),
-    ]);
+    const participante = await env.DB.prepare('SELECT * FROM participants WHERE id = ?')
+      .bind(sesion.pid)
+      .first();
     if (!participante) {
-      throw new ApiError(401, 'sin_sesion', 'Tu sesión terminó. Regístrate de nuevo para girar.');
+      throw new ApiError(401, 'sin_sesion', 'Tu sesión terminó. Regístrate o aparta un número de nuevo.');
     }
 
-    const decision = await elegirPremio(env, participante, daily, config, day, nowIso);
+    const decision = await elegirPremio(env, participante, config, day, nowIso);
     const premio = decision.premio;
     const esNada = premio.tipo === 'nada';
-    const esProducto = premio.tipo === 'producto';
     const esRonda = premio.tipo === 'ronda';
+    const esBueno = PREMIOS_BUENOS.includes(premio.tipo);
     const otorgado = esNada ? 0 : 1;
 
-    const tareas = [];
-    tareas.push(
+    const tareas = [
       env.DB.prepare(
         `INSERT INTO spins (participant_id, dia, prize_id, prize_nombre, prize_tipo, otorgado, creado_en)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).bind(sesion.pid, day, premio.id ?? null, premio.nombre, premio.tipo, otorgado, nowIso)
-    );
-    tareas.push(
+      ).bind(sesion.pid, day, premio.id ?? null, premio.nombre, premio.tipo, otorgado, nowIso),
       env.DB.prepare(
         `UPDATE participants
          SET giros_totales = giros_totales + 1,
              premios_ganados = premios_ganados + ?,
-             producto_ganado = producto_ganado + ?,
-             ultimo_producto_en = ?,
+             premio_bueno_en = ?,
              ultima_visita = ?
          WHERE id = ?`
       ).bind(
         otorgado,
-        esProducto ? 1 : 0,
-        esProducto ? nowIso : participante.ultimo_producto_en || null,
+        esBueno ? nowIso : participante.premio_bueno_en || null,
         nowIso,
         sesion.pid
-      )
-    );
-    if (otorgado) {
-      tareas.push(
-        env.DB.prepare(
-          'UPDATE daily_plays SET premios_ganados = premios_ganados + 1 WHERE participant_id = ? AND dia = ?'
-        ).bind(sesion.pid, day)
-      );
-    }
+      ),
+    ];
     if (esRonda) {
       tareas.push(
         env.DB.prepare(
-          'UPDATE daily_plays SET giros_extra = giros_extra + 1 WHERE participant_id = ? AND dia = ?'
-        ).bind(sesion.pid, day)
+          'UPDATE participants SET giros_disponibles = giros_disponibles + 1 WHERE id = ?'
+        ).bind(sesion.pid)
       );
     }
     await env.DB.batch(tareas);
 
-    const dailyFinal = await env.DB.prepare(
-      'SELECT * FROM daily_plays WHERE participant_id = ? AND dia = ?'
-    )
-      .bind(sesion.pid, day)
+    const final = await env.DB.prepare('SELECT giros_disponibles, giros_totales, premios_ganados FROM participants WHERE id = ?')
+      .bind(sesion.pid)
       .first();
-    const giros = calcGiros(config, dailyFinal);
+    const disponibles = Math.max(0, Number(final?.giros_disponibles) || 0);
 
     return json({
       ok: true,
@@ -121,12 +103,13 @@ export async function onRequest(context) {
       },
       indice: decision.indice,
       ruleta: decision.premios,
-      giros,
-      terminado: giros.disponibles === 0,
-      config: {
-        negocio_nombre: config.negocio_nombre,
-        sorteo_texto: config.sorteo_texto,
+      giros: {
+        disponibles,
+        totales: Math.max(0, Number(final?.giros_totales) || 0),
+        premios_ganados: Math.max(0, Number(final?.premios_ganados) || 0),
       },
+      terminado: disponibles === 0,
+      config: configPublica(config),
     });
   } catch (err) {
     return toErrorResponse(err);

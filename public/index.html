@@ -3,123 +3,245 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101010">
-  <meta name="description" content="Participa en la ruleta de Contreras Alcosto Minimarket y gana premios y tickets para la rifa.">
-  <title>Alcosto · ¡Participa y gana!</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Rifa de 1000 números de Gana con Gabriela. Aparta tu número y gira la ruleta de premios.">
+  <title>Gana con Gabriela · Rifa y ruleta de premios</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="cliente">
   <div id="pantalla-cargando" class="pantalla pantalla-cargando activa" aria-live="polite">
     <div class="marca marca-centrada">
-      <span class="marca-logo" aria-hidden="true">A</span>
+      <span class="marca-logo" aria-hidden="true">G</span>
       <span class="marca-texto">
-        <strong>Alcosto</strong>
-        <span>Minimarket</span>
+        <strong>Gana con Gabriela</strong>
+        <span>Rifa y ruleta de premios</span>
       </span>
     </div>
     <div class="cargando-puntos" aria-hidden="true"><span></span><span></span><span></span></div>
-    <p class="cargando-texto">Cargando la ruleta…</p>
+    <p class="cargando-texto">Cargando la rifa…</p>
   </div>
 
   <main id="app" class="app">
-    <!-- 1. REGISTRO -->
-    <section id="pantalla-registro" class="pantalla" aria-labelledby="titulo-registro">
+    <!-- 1. VENTA DE NÚMEROS -->
+    <section id="pantalla-inicio" class="pantalla" aria-labelledby="titulo-inicio">
       <header class="cabecera-marca">
         <div class="marca">
-          <span class="marca-logo" aria-hidden="true">A</span>
+          <span class="marca-logo" aria-hidden="true">G</span>
           <span class="marca-texto">
-            <strong class="js-negocio-corto">Alcosto</strong>
-            <span class="js-negocio">Contreras Alcosto Minimarket</span>
+            <strong>Gana con Gabriela</strong>
+            <span>Rifa de 1000 números</span>
           </span>
         </div>
+        <button id="btn-ver-premios" class="enlace-boton" type="button">Ver premios</button>
       </header>
 
-      <div class="contenido-registro">
-        <h1 id="titulo-registro" class="titulo-grande">¡Participa y gana!</h1>
-        <p class="texto-registro">
-          Regístrate y prueba tu suerte. Tienes <strong id="texto-giros-base">2</strong> giros.
-        </p>
-
-        <form id="form-registro" class="formulario" novalidate>
-          <div class="campo">
-            <label for="campo-nombre">Nombre</label>
-            <input id="campo-nombre" name="nombre" type="text" inputmode="text" autocomplete="name"
-                   maxlength="60" placeholder="Escribe tu nombre" required>
-          </div>
-          <div class="campo">
-            <label for="campo-telefono">Teléfono</label>
-            <input id="campo-telefono" name="telefono" type="tel" inputmode="numeric" autocomplete="tel"
-                   maxlength="20" placeholder="Ejemplo: 0412 000 0000" required>
-          </div>
-
-          <p id="error-registro" class="aviso-error" role="alert" hidden></p>
-
-          <button id="btn-participar" class="btn btn-principal btn-grande" type="submit">
-            <span class="btn-texto">Participar</span>
-            <span class="btn-cargando" hidden>Guardando…</span>
-          </button>
-        </form>
-
-        <button id="btn-ver-premios-registro" class="btn btn-secundario" type="button">Ver premios</button>
+      <div class="portada-rifa">
+        <p class="etiqueta-rifa">Premio de la rifa</p>
+        <h1 id="titulo-inicio" class="premio-rifa js-rifa-premio">Premio por confirmar</h1>
+        <p class="texto-rifa">Elige tu número, págalo y gira la ruleta de premios.</p>
       </div>
 
+      <div id="banner-sesion" class="banner-sesion" hidden>
+        <div>
+          <strong id="banner-sesion-texto">Tienes giros disponibles</strong>
+          <span id="banner-sesion-sub"></span>
+        </div>
+        <div class="banner-acciones">
+          <button id="btn-banner-ruleta" class="btn btn-principal btn-pequeno" type="button">Girar</button>
+          <button id="btn-banner-mis" class="btn btn-secundario btn-pequeno" type="button">Mis números</button>
+        </div>
+      </div>
+
+      <div class="resumen-numeros">
+        <span class="contador-chip libre"><strong id="conteo-libres">—</strong> libres</span>
+        <span class="contador-chip apartado"><strong id="conteo-apartados">—</strong> apartados</span>
+        <span class="contador-chip vendido"><strong id="conteo-vendidos">—</strong> vendidos</span>
+      </div>
+
+      <div class="leyenda">
+        <span><i class="punto libre"></i>Libre</span>
+        <span><i class="punto apartado"></i>Apartado</span>
+        <span><i class="punto vendido"></i>Vendido</span>
+      </div>
+
+      <div class="buscador-numeros">
+        <div class="buscador-fila">
+          <label class="sr-only" for="buscar-numero">Buscar número</label>
+          <input id="buscar-numero" type="number" inputmode="numeric" min="1" max="1000"
+                 placeholder="Buscar número (1 al 1000)" autocomplete="off">
+          <button id="btn-buscar-numero" class="btn btn-secundario btn-pequeno" type="button">Buscar</button>
+          <button id="btn-limpiar-busqueda" class="btn btn-secundario btn-pequeno" type="button" hidden>Limpiar</button>
+        </div>
+        <label class="check-filtro">
+          <input id="filtro-disponibles" type="checkbox">
+          <span>Ver solo números disponibles</span>
+        </label>
+      </div>
+
+      <p id="aviso-inicio" class="aviso-info" role="status" hidden></p>
+
+      <div id="grid-numeros" class="grid-numeros" aria-label="Números de la rifa"></div>
+
+      <p class="nota-pie">
+        Toca un número libre para apartarlo. Lo guardamos 30 minutos mientras envías tu comprobante.
+      </p>
       <footer class="pie-cliente">
-        <p>Al registrarte quedas participando en el <span class="js-sorteo">gran sorteo del jueves</span>.</p>
+        <p>Al comprar participas en el <span class="js-sorteo">sorteo final de la rifa</span>.</p>
       </footer>
     </section>
 
-    <!-- 2. RULETA -->
-    <section id="pantalla-ruleta" class="pantalla" aria-labelledby="titulo-ruleta">
-      <header class="barra-ruleta">
+    <!-- 2. REGISTRO -->
+    <section id="pantalla-registro" class="pantalla" aria-labelledby="titulo-registro">
+      <header class="barra-superior">
+        <button class="enlace-boton btn-volver" type="button" data-volver="inicio">← Volver</button>
         <div class="marca marca-pequena">
-          <span class="marca-logo" aria-hidden="true">A</span>
-          <span class="marca-texto"><strong class="js-negocio-corto">Alcosto</strong></span>
+          <span class="marca-logo" aria-hidden="true">G</span>
+          <span class="marca-texto"><strong>Gana con Gabriela</strong></span>
         </div>
-        <button id="btn-ver-premios-ruleta" class="enlace-boton" type="button">Ver premios</button>
+      </header>
+
+      <div class="tarjeta-numero">
+        <span>Estás apartando el número</span>
+        <strong id="registro-numero">—</strong>
+      </div>
+
+      <h1 id="titulo-registro" class="titulo-grande">Tus datos</h1>
+      <p class="texto-registro">Solo necesitamos tu nombre y tu teléfono. No pedimos cédula.</p>
+
+      <form id="form-registro" class="formulario" novalidate>
+        <div class="campo">
+          <label for="campo-nombre">Nombre</label>
+          <input id="campo-nombre" name="nombre" type="text" inputmode="text" autocomplete="name"
+                 maxlength="60" placeholder="Escribe tu nombre" required>
+        </div>
+        <div class="campo">
+          <label for="campo-telefono">Teléfono</label>
+          <input id="campo-telefono" name="telefono" type="tel" inputmode="numeric" autocomplete="tel"
+                 maxlength="20" placeholder="Ejemplo: 0412 000 0000" required>
+        </div>
+        <p id="error-registro" class="aviso-error" role="alert" hidden></p>
+        <button id="btn-apartar" class="btn btn-principal btn-grande" type="submit">
+          <span class="btn-texto">Apartar número</span>
+          <span class="btn-cargando" hidden>Apartando…</span>
+        </button>
+      </form>
+      <p class="nota-pie">El número queda apartado por 30 minutos. Si no se paga a tiempo, se libera solo.</p>
+    </section>
+
+    <!-- 3. PAGO Y COMPROBANTE -->
+    <section id="pantalla-pago" class="pantalla" aria-labelledby="titulo-pago">
+      <header class="barra-superior">
+        <button class="enlace-boton btn-volver" type="button" data-volver="inicio">← Inicio</button>
+        <div class="marca marca-pequena">
+          <span class="marca-logo" aria-hidden="true">G</span>
+          <span class="marca-texto"><strong>Gana con Gabriela</strong></span>
+        </div>
+      </header>
+
+      <div class="tarjeta-numero tarjeta-numero-apartado">
+        <span id="pago-etiqueta">Tu número apartado</span>
+        <strong id="pago-numero">—</strong>
+        <span id="pago-countdown" class="countdown" aria-live="polite"></span>
+      </div>
+
+      <h1 id="titulo-pago" class="titulo-grande">Completa tu pago</h1>
+
+      <div class="bloque-pago">
+        <h2>Precio del número</h2>
+        <p id="pago-precio" class="dato-pago">Por confirmar con Gabriela.</p>
+      </div>
+
+      <div class="bloque-pago">
+        <h2>Cómo pagar</h2>
+        <p id="pago-datos" class="dato-pago">Datos de pago pendientes de configurar.</p>
+      </div>
+
+      <div class="bloque-pago bloque-whatsapp">
+        <h2>Envía tu comprobante</h2>
+        <p class="ayuda-pago">Manda la foto del comprobante por WhatsApp con tu nombre y tu número.</p>
+        <a id="btn-comprobante" class="btn btn-principal btn-grande" target="_blank" rel="noopener" hidden>
+          Enviar comprobante por WhatsApp
+        </a>
+        <p id="pago-wa-aviso" class="aviso-info" hidden></p>
+      </div>
+
+      <div id="pago-estado" class="pago-estado" aria-live="polite"></div>
+
+      <div class="acciones-pago">
+        <button id="btn-ir-ruleta" class="btn btn-principal btn-grande" type="button" hidden>Ir a la ruleta</button>
+        <button id="btn-pago-otro" class="btn btn-secundario btn-mediano" type="button" hidden>Elegir otro número</button>
+      </div>
+
+      <p class="nota-pie">Cuando Gabriela confirme tu pago ganarás 1 giro en la ruleta por cada número comprado.</p>
+    </section>
+
+    <!-- 4. RULETA -->
+    <section id="pantalla-ruleta" class="pantalla" aria-labelledby="titulo-ruleta">
+      <header class="barra-superior">
+        <button class="enlace-boton btn-volver" type="button" data-volver="inicio">← Inicio</button>
+        <div class="marca marca-pequena">
+          <span class="marca-logo" aria-hidden="true">G</span>
+          <span class="marca-texto"><strong>Gana con Gabriela</strong></span>
+        </div>
+        <button id="btn-ver-premios-ruleta" class="enlace-boton" type="button">Premios</button>
       </header>
 
       <h1 id="titulo-ruleta" class="titulo-ruleta">Prueba tu suerte</h1>
-      <p id="contador-giro" class="contador-giro" aria-live="polite">Giro 1 de 2</p>
+      <p id="ruleta-giros" class="contador-giro" aria-live="polite">Tienes 1 giro disponible</p>
 
       <div class="ruleta-zona">
         <div class="ruleta-marco">
           <div class="ruleta-puntero" aria-hidden="true"></div>
           <canvas id="ruleta" class="ruleta-canvas" width="600" height="600"
                   role="img" aria-label="Ruleta de premios"></canvas>
-          <div class="ruleta-centro">
-            <img src="/imagenes/icon-192.png" alt="Alcosto Minimarket" width="192" height="192">
-          </div>
+          <div class="ruleta-centro" aria-hidden="true"><span>G</span></div>
         </div>
       </div>
 
       <p id="error-ruleta" class="aviso-error" role="alert" hidden></p>
 
       <div class="acciones-ruleta">
-        <button id="btn-girar" class="btn btn-principal btn-grande" type="button">Girar</button>
-        <p class="pista-ruleta">Toca <strong>Girar</strong> y descubre tu premio.</p>
+        <button id="btn-girar" class="btn btn-principal btn-grande" type="button">Girar la ruleta</button>
+        <p class="pista-ruleta">Toca <strong>Girar la ruleta</strong> y descubre tu premio.</p>
       </div>
     </section>
 
-    <!-- 3. RESULTADO -->
-    <section id="pantalla-resultado" class="pantalla pantalla-resultado" aria-labelledby="res-titulo">
-      <div id="res-insignia" class="res-insignia" aria-hidden="true">★</div>
-      <h1 id="res-titulo" class="titulo-resultado">¡Ganaste!</h1>
-      <div id="res-premio" class="res-premio">Tu premio</div>
-      <p id="res-texto" class="res-texto">Muéstrale esta pantalla al cajero para reclamar tu premio.</p>
-      <p id="res-giro-info" class="res-giro-info"></p>
-      <button id="btn-res-continuar" class="btn btn-principal btn-grande" type="button">Continuar</button>
+    <!-- 5. PREMIO -->
+    <section id="pantalla-premio" class="pantalla pantalla-resultado" aria-labelledby="premio-titulo">
+      <div id="premio-insignia" class="res-insignia" aria-hidden="true">★</div>
+      <h1 id="premio-titulo" class="titulo-resultado">¡Ganaste!</h1>
+      <div id="premio-nombre" class="res-premio">Tu premio</div>
+      <p id="premio-texto" class="res-texto"></p>
+      <p id="premio-giros-info" class="res-giro-info"></p>
+
+      <a id="btn-reclamar" class="btn btn-principal btn-grande" target="_blank" rel="noopener" hidden>
+        Reclamar por WhatsApp
+      </a>
+      <p id="premio-wa-aviso" class="aviso-info" hidden></p>
+
+      <button id="btn-premio-girar" class="btn btn-principal btn-grande" type="button" hidden>Girar otra vez</button>
+      <button id="btn-premio-inicio" class="btn btn-secundario btn-mediano" type="button">Volver al inicio</button>
     </section>
 
-    <!-- 4. FIN -->
-    <section id="pantalla-fin" class="pantalla pantalla-fin" aria-labelledby="fin-titulo">
-      <div class="fin-sello" aria-hidden="true">✓</div>
-      <h1 id="fin-titulo" class="titulo-resultado">¡Gracias por participar!</h1>
-      <p id="fin-texto" class="fin-texto">
-        Ya usaste tus 2 giros. Quedas participando en el gran sorteo del jueves.
-      </p>
-      <p class="fin-nota">Vuelve mañana para nuevos giros.</p>
-      <button id="btn-ver-premios-fin" class="btn btn-secundario" type="button">Ver premios</button>
+    <!-- 6. MIS NÚMEROS Y GIROS -->
+    <section id="pantalla-mis" class="pantalla" aria-labelledby="titulo-mis">
+      <header class="barra-superior">
+        <button class="enlace-boton btn-volver" type="button" data-volver="inicio">← Inicio</button>
+        <div class="marca marca-pequena">
+          <span class="marca-logo" aria-hidden="true">G</span>
+          <span class="marca-texto"><strong>Gana con Gabriela</strong></span>
+        </div>
+      </header>
+
+      <h1 id="titulo-mis" class="titulo-grande">Mis números y giros</h1>
+      <div id="mis-resumen" class="mis-resumen"></div>
+      <div id="mis-numeros" class="lista-mis-numeros"></div>
+
+      <div class="acciones-pago">
+        <button id="btn-mis-girar" class="btn btn-principal btn-grande" type="button" hidden>Ir a la ruleta</button>
+        <button id="btn-mis-inicio" class="btn btn-secundario btn-mediano" type="button">Ver números disponibles</button>
+      </div>
     </section>
   </main>
 
@@ -132,7 +254,7 @@
       </div>
       <ul id="lista-premios" class="lista-premios"></ul>
       <p class="modal-nota">
-        Además, todos los participantes quedan en el <span class="js-sorteo">gran sorteo del jueves</span>.
+        Todos los números vendidos participan en el <span class="js-sorteo">sorteo final de la rifa</span>.
       </p>
       <button id="btn-cerrar-modal-2" class="btn btn-principal btn-mediano" type="button">Entendido</button>
     </div>

@@ -1,13 +1,17 @@
-/* Panel de administrador: premios, participantes, ajustes y código QR. */
+/* Panel de administradora de Gana con Gabriela. */
 (function () {
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
 
   const TIPOS = [
-    ['producto', 'Producto'],
-    ['ticket', 'Ticket para la rifa'],
-    ['ronda', 'Ronda extra (giro)'],
+    ['numero_gratis', 'Número gratis en la rifa'],
+    ['numero_extra', 'Número extra si compra otro'],
+    ['descuento_numero', 'Descuento en el próximo número'],
+    ['producto_ropa', 'Producto de ropa'],
+    ['producto_cuidado', 'Producto de cuidado o maquillaje'],
+    ['credito_hogar', 'Descuento en línea blanca o crédito del hogar'],
+    ['ronda', 'Gira otra vez (giro extra)'],
     ['nada', 'Sigue participando'],
   ];
 
@@ -24,7 +28,7 @@
   let lastOverview = null;
   let avisoTimer = null;
   let buscarTimer = null;
-  let participantesCargados = false;
+  let currentTab = 'resumen';
 
   /* ---------------------------------------------------------------- */
   /* Utilidades                                                       */
@@ -39,6 +43,14 @@
       .replace(/'/g, '&#39;');
   }
 
+  function formatoNumero(n) {
+    try {
+      return new Intl.NumberFormat('es-VE', { maximumFractionDigits: 2 }).format(Number(n));
+    } catch {
+      return String(n);
+    }
+  }
+
   function fechaCorta(iso) {
     if (!iso) return '—';
     const d = new Date(iso);
@@ -49,6 +61,14 @@
   function fechaDia(dia) {
     const partes = String(dia || '').split('-');
     return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : String(dia || '');
+  }
+
+  function tiempoRestante(iso) {
+    if (!iso) return '00:00';
+    const total = Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000));
+    const m = String(Math.floor(total / 60)).padStart(2, '0');
+    const s = String(total % 60).padStart(2, '0');
+    return m + ':' + s;
   }
 
   async function api(url, options = {}) {
@@ -89,7 +109,7 @@
       clearTimeout(avisoTimer);
       avisoTimer = setTimeout(() => {
         if (el.textContent === mensaje) el.hidden = true;
-      }, 3600);
+      }, 3800);
     }
   }
 
@@ -120,16 +140,13 @@
 
   function volverAlLogin() {
     mostrarLogin();
-    avisar('Tu sesión de administrador terminó. Ingresa la clave otra vez.', true, '#error-login', false);
+    avisar('Tu sesión terminó. Ingresa la clave otra vez.', true, '#error-login', false);
   }
 
   async function mostrarPanel() {
     $('#admin-login').hidden = true;
     $('#admin-app').hidden = false;
     await cargarOverview();
-    if ($('#panel-participantes').classList.contains('activo')) {
-      await cargarParticipantes();
-    }
   }
 
   async function iniciarSesion(ev) {
@@ -139,7 +156,7 @@
     const btn = $('#btn-login');
     ocultarAviso('#error-login');
     if (!clave) {
-      avisar('Escribe la clave de administrador.', true, '#error-login', false);
+      avisar('Escribe la clave de administradora.', true, '#error-login', false);
       form.password.focus();
       return;
     }
@@ -161,24 +178,30 @@
     try {
       await api('/api/admin/logout', { method: 'POST' });
     } catch {
-      // Aunque falle la petición, se oculta el panel en este navegador.
+      // Se oculta el panel en este navegador de todos modos.
     }
-    participantesCargados = false;
     lastOverview = null;
     ocultarAviso('#error-login');
     mostrarLogin();
   }
 
   /* ---------------------------------------------------------------- */
-  /* Resumen y premios                                                */
+  /* Resumen                                                          */
   /* ---------------------------------------------------------------- */
 
   function renderStats(stats) {
     const items = [
-      ['Participantes', stats.participantes],
+      ['Vendidos', stats.vendidos + ' / ' + stats.total],
+      ['Apartados', stats.apartados],
+      ['Libres', stats.libres],
+      [
+        'Ingresos' + (stats.precio_numero !== null ? ' (precio ' + formatoNumero(stats.precio_numero) + ')' : ''),
+        stats.ingresos === null ? 'Pendiente' : formatoNumero(stats.ingresos),
+      ],
+      ['Compradores registrados', stats.participantes],
       ['Giros hoy', stats.giros_hoy],
-      ['Productos hoy', stats.productos_hoy],
-      ['Productos en las últimas 100 jugadas', stats.productos_ultimas_100 + ' / ' + stats.limite_productos_100],
+      ['Premios hoy', stats.premios_hoy],
+      ['Números gratis últimas 100 jugadas', stats.numeros_gratis_ultimas_100 + ' / ' + stats.limite_numero_gratis_100],
     ];
     $('#admin-stats').innerHTML = items
       .map(
@@ -187,6 +210,90 @@
       )
       .join('');
   }
+
+  function renderAvisoPendientesConfig(config) {
+    const faltan = [];
+    if (!config.rifa_premio) faltan.push('premio de la rifa');
+    if (config.precio_numero === null) faltan.push('precio del número');
+    if (!config.datos_pago) faltan.push('datos de pago');
+    if (!config.whatsapp) faltan.push('WhatsApp de Gabriela');
+    const el = $('#aviso-pendientes-config');
+    if (faltan.length) {
+      el.textContent = 'Datos pendientes de configurar en Ajustes: ' + faltan.join(', ') + '.';
+      el.hidden = false;
+    } else {
+      el.hidden = true;
+      el.textContent = '';
+    }
+  }
+
+  function renderPendientes(pendientes) {
+    const cont = $('#lista-pendientes');
+    if (!pendientes || !pendientes.length) {
+      cont.innerHTML = '<div class="tabla-vacia">No hay apartados esperando confirmación.</div>';
+      return;
+    }
+    cont.innerHTML = pendientes
+      .map(
+        (p) =>
+          '<div class="pendiente-item">' +
+          '<div class="pendiente-info">' +
+          '<strong>Número ' + esc(p.numero) + ' · ' + esc(p.nombre) + '</strong>' +
+          '<span>Teléfono: ' + esc(p.telefono) + '</span>' +
+          '<span>Apartado: ' + esc(fechaCorta(p.apartado_en)) + '</span>' +
+          '<span class="restante-apartado" data-expira="' + esc(p.expira_en) + '">Vence en ' + esc(tiempoRestante(p.expira_en)) + '</span>' +
+          '</div>' +
+          '<div class="pendiente-acciones">' +
+          '<button class="btn-admin primario" type="button" data-accion="confirmar" data-numero="' + esc(p.numero) + '">Confirmar pago</button>' +
+          '<button class="btn-admin peligro" type="button" data-accion="rechazar" data-numero="' + esc(p.numero) + '">Rechazar</button>' +
+          '</div>' +
+          '</div>'
+      )
+      .join('');
+  }
+
+  function renderSorteo(destino, sorteo, esResumen) {
+    if (!sorteo) {
+      destino.className = esResumen ? 'tabla-vacia' : 'resultado-sorteo';
+      destino.hidden = esResumen ? false : true;
+      destino.textContent = 'Todavía no se ha hecho el sorteo.';
+      return;
+    }
+    destino.hidden = false;
+    destino.className = esResumen ? 'resultado-sorteo' : 'resultado-sorteo';
+    destino.innerHTML =
+      'Ganador del sorteo final: <strong>Número ' + esc(sorteo.numero) + '</strong>' +
+      '<div>' + esc(sorteo.nombre) + ' · ' + esc(sorteo.telefono) + '</div>' +
+      '<div>Fecha: ' + esc(fechaCorta(sorteo.fecha)) + '</div>';
+  }
+
+  function rellenarAjustes(config) {
+    $('#ajuste-negocio').value = config.negocio_nombre || '';
+    $('#ajuste-sorteo').value = config.sorteo_texto || '';
+    $('#ajuste-rifa-premio').value = config.rifa_premio || '';
+    $('#ajuste-precio').value = config.precio_numero === null ? '' : String(config.precio_numero);
+    $('#ajuste-whatsapp').value = config.whatsapp || '';
+    $('#ajuste-datos-pago').value = config.datos_pago || '';
+  }
+
+  async function cargarOverview() {
+    const data = await api('/api/admin/overview');
+    lastOverview = data;
+    renderStats(data.stats);
+    renderAvisoPendientesConfig(data.config);
+    renderPendientes(data.pendientes);
+    renderPremios();
+    rellenarAjustes(data.config);
+    renderSorteo($('#resultado-sorteo-resumen'), data.ultimo_sorteo, true);
+    if (data.ultimo_sorteo) renderSorteo($('#resultado-sorteo'), data.ultimo_sorteo, false);
+    $('#admin-negocio').textContent =
+      data.config.negocio_nombre + ' · Hoy ' + fechaDia(data.dia);
+    return data;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Premios                                                          */
+  /* ---------------------------------------------------------------- */
 
   function opcionesTipo(actual) {
     return TIPOS.map(
@@ -212,9 +319,11 @@
           '<span class="etiqueta">Prob. ≈ ' + esc(prob) + ' %</span>',
           '<span class="etiqueta">Ganados hoy: ' + esc(p.ganados_hoy) + (tope !== null ? ' / ' + esc(tope) : '') + '</span>',
         ];
-        if (topeAlcanzado) {
-          etiquetas.push('<span class="etiqueta">Tope alcanzado: pasa a «Sigue participando»</span>');
+        if (p.tipo === 'numero_gratis') {
+          etiquetas.push('<span class="etiqueta">Regla fija: máx. 2 cada 100 giros</span>');
         }
+        if (p.tipo === 'ronda') etiquetas.push('<span class="etiqueta">Máx. 1 por persona al día</span>');
+        if (topeAlcanzado) etiquetas.push('<span class="etiqueta">Tope alcanzado: pasa a «Sigue participando»</span>');
         if (!p.activo) etiquetas.push('<span class="etiqueta">Inactivo: no sale en la ruleta</span>');
         if (esNada) etiquetas.push('<span class="etiqueta">Recibe las probabilidades bloqueadas</span>');
 
@@ -238,7 +347,7 @@
           '<div class="premio-admin-pie">' +
           '<div class="premio-admin-info">' + etiquetas.join('') + '</div>' +
           '<div class="premio-admin-acciones">' +
-          '<button class="btn-admin verde" type="button" data-accion="guardar">Guardar</button>' +
+          '<button class="btn-admin primario" type="button" data-accion="guardar">Guardar</button>' +
           (esNada
             ? ''
             : '<button class="btn-admin peligro" type="button" data-accion="eliminar">Eliminar</button>') +
@@ -246,23 +355,6 @@
         );
       })
       .join('');
-  }
-
-  function rellenarAjustes(config) {
-    $('#ajuste-negocio').value = config.negocio_nombre;
-    $('#ajuste-sorteo').value = config.sorteo_texto;
-    $('#ajuste-giros-base').value = config.giros_base;
-    $('#ajuste-max-giros').value = config.max_giros_dia;
-  }
-
-  async function cargarOverview() {
-    const data = await api('/api/admin/overview');
-    lastOverview = data;
-    renderStats(data.stats);
-    renderPremios();
-    rellenarAjustes(data.config);
-    $('#admin-negocio').textContent = data.config.negocio_nombre + ' · Hoy ' + fechaDia(data.dia);
-    return data;
   }
 
   async function guardarPremio(card, premio) {
@@ -358,49 +450,246 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* Participantes                                                    */
+  /* Números y pagos                                                  */
   /* ---------------------------------------------------------------- */
 
-  function renderParticipantes(data) {
-    const resumen = $('#participantes-resumen');
-    if (!data.total) {
-      resumen.textContent = 'Todavía no hay participantes registrados.';
-    } else if (data.total > data.mostrados) {
-      resumen.textContent =
-        'Mostrando ' + data.mostrados + ' de ' + data.total + ' participantes (los más recientes primero).';
-    } else {
-      resumen.textContent =
-        data.total === 1 ? '1 participante registrado.' : data.total + ' participantes registrados.';
-    }
-
-    const cont = $('#tabla-participantes');
-    if (!data.participantes.length) {
-      cont.innerHTML = '<div class="tabla-vacia">No se encontraron participantes.</div>';
+  function renderNumeros(numeros) {
+    const cont = $('#tabla-numeros');
+    if (!numeros.length) {
+      cont.innerHTML = '<div class="tabla-vacia">No se encontraron números con ese filtro.</div>';
       return;
     }
-
-    const filas = data.participantes
-      .map((p) => {
-        let premiosHtml = '—';
-        if (p.premios && p.premios.length) {
-          premiosHtml = p.premios
-            .map((pr) => {
-              const veces = pr.veces > 1 ? ' ×' + pr.veces : '';
-              return (
-                '<span class="chip-premio' + (pr.tipo === 'producto' ? ' producto' : '') + '">' +
-                esc(pr.nombre + veces) +
-                '</span>'
-              );
-            })
-            .join('');
+    const filas = numeros
+      .map((n) => {
+        let detalle = '—';
+        let acciones = '—';
+        if (n.estado === 'apartado') {
+          detalle =
+            'Vence en <span class="restante-apartado" data-expira="' + esc(n.expira_en) + '">' +
+            esc(tiempoRestante(n.expira_en)) + '</span>';
+          acciones =
+            '<div class="fila-acciones">' +
+            '<button class="btn-admin primario" type="button" data-accion="confirmar" data-numero="' + esc(n.numero) + '">Confirmar</button>' +
+            '<button class="btn-admin peligro" type="button" data-accion="rechazar" data-numero="' + esc(n.numero) + '">Rechazar</button>' +
+            '</div>';
+        } else if (n.estado === 'vendido') {
+          detalle =
+            esc(fechaCorta(n.vendido_en)) +
+            (n.origen === 'manual' ? '<br><span class="etiqueta">Data vieja</span>' : '');
+          acciones = '—';
+        } else {
+          acciones =
+            '<button class="btn-admin" type="button" data-accion="manual-preset" data-numero="' + esc(n.numero) + '">Vender a mano</button>';
         }
         return (
           '<tr>' +
-          '<td>' + esc(p.nombre) + '</td>' +
-          '<td class="telefono">' + esc(p.telefono) + '</td>' +
-          '<td>' + esc(fechaCorta(p.creado_en)) + '</td>' +
-          '<td>' + esc(p.giros_totales) + ' en total<br>' + esc(p.giros_hoy) + ' hoy</td>' +
-          '<td>' + premiosHtml + '</td>' +
+          '<td class="numero-grande">' + esc(n.numero) + '</td>' +
+          '<td><span class="chip-estado ' + esc(n.estado) + '">' + esc(n.estado) + '</span></td>' +
+          '<td>' + esc(n.nombre || '—') + '</td>' +
+          '<td class="telefono">' + esc(n.telefono || '—') + '</td>' +
+          '<td>' + detalle + '</td>' +
+          '<td>' + acciones + '</td>' +
+          '</tr>'
+        );
+      })
+      .join('');
+    cont.innerHTML =
+      '<table class="tabla">' +
+      '<thead><tr><th>Número</th><th>Estado</th><th>Nombre</th><th>Teléfono</th><th>Detalle</th><th>Acciones</th></tr></thead>' +
+      '<tbody>' + filas + '</tbody>' +
+      '</table>';
+  }
+
+  async function cargarNumeros() {
+    ocultarAviso('#error-numeros');
+    const q = $('#buscar-numeros').value.trim();
+    const estado = $('#filtro-estado').value;
+    $('#tabla-numeros').innerHTML = '<div class="tabla-vacia">Cargando números…</div>';
+    try {
+      const data = await api(
+        '/api/admin/numbers?estado=' + encodeURIComponent(estado) + '&q=' + encodeURIComponent(q) + '&limit=1000'
+      );
+      renderNumeros(data.numeros || []);
+    } catch (err) {
+      manejarError(err, '#error-numeros');
+    }
+  }
+
+  async function accionPago(accion, numero) {
+    const esConfirmar = accion === 'confirmar';
+    const msg = esConfirmar
+      ? '¿Confirmar el pago del número ' + numero + '?\n\nEl número quedará vendido y el comprador ganará 1 giro en la ruleta.'
+      : '¿Rechazar el apartado del número ' + numero + '?\n\nEl número se liberará para otra persona.';
+    if (!window.confirm(msg)) return;
+    ocultarAviso('#error-numeros');
+    try {
+      await api('/api/admin/numbers', { method: 'POST', body: { accion, numero } });
+      avisar(
+        esConfirmar
+          ? 'Pago del número ' + numero + ' confirmado. Se le dio 1 giro al comprador.'
+          : 'Apartado del número ' + numero + ' rechazado y liberado.'
+      );
+      await cargarOverview();
+      if (currentTab === 'numeros') await cargarNumeros();
+    } catch (err) {
+      manejarError(err, '#error-numeros');
+    }
+  }
+
+  async function enviarManual(ev) {
+    ev.preventDefault();
+    ocultarAviso('#error-manual');
+    const numero = Number($('#manual-numero').value);
+    const nombre = $('#manual-nombre').value.trim();
+    const telefono = $('#manual-telefono').value.trim();
+    if (!Number.isInteger(numero) || numero < 1 || numero > 1000) {
+      avisar('Escribe un número entre 1 y 1000.', true, '#error-manual', false);
+      return;
+    }
+    if (!nombre || telefono.replace(/\D/g, '').length < 10) {
+      avisar('Escribe el nombre y un teléfono válido (al menos 10 dígitos).', true, '#error-manual', false);
+      return;
+    }
+    const btn = ev.currentTarget.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      await api('/api/admin/numbers', {
+        method: 'POST',
+        body: { accion: 'manual', numero, nombre, telefono },
+      });
+      ev.currentTarget.reset();
+      avisar('Número ' + numero + ' marcado como vendido (data vieja).');
+      await cargarOverview();
+      await cargarNumeros();
+    } catch (err) {
+      manejarError(err, '#error-manual');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function importarLista() {
+    ocultarAviso('#error-importar');
+    const res = $('#resultado-importar');
+    res.hidden = true;
+    const texto = $('#texto-importar').value;
+    if (!texto.trim()) {
+      avisar('Pega o escribe la lista de números vendidos.', true, '#error-importar', false);
+      return;
+    }
+    const btn = $('#btn-importar');
+    btn.disabled = true;
+    btn.textContent = 'Importando…';
+    try {
+      const data = await api('/api/admin/numbers', {
+        method: 'POST',
+        body: { accion: 'importar', texto },
+      });
+      const errores = data.errores || [];
+      let html =
+        '<div><strong>Importados: ' + esc(data.importados) + '</strong> · Omitidos: ' + esc(data.omitidos) + '</div>';
+      if (errores.length) {
+        html +=
+          '<ul style="margin: 6px 0 0; padding-left: 18px; font-weight: 600;">' +
+          errores
+            .slice(0, 8)
+            .map((e) => '<li>Línea ' + esc(e.linea) + ': ' + esc(e.motivo) + '</li>')
+            .join('') +
+          '</ul>';
+        if (data.total_errores > 8) {
+          html += '<div>Y ' + esc(data.total_errores - 8) + ' líneas más con problemas.</div>';
+        }
+      }
+      res.innerHTML = html;
+      res.hidden = false;
+      if (data.importados > 0) $('#texto-importar').value = '';
+      avisar('Importación terminada.');
+      await cargarOverview();
+      await cargarNumeros();
+    } catch (err) {
+      manejarError(err, '#error-importar');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Importar lista';
+    }
+  }
+
+  async function hacerSorteo() {
+    const vendidos = lastOverview ? lastOverview.stats.vendidos : 0;
+    if (!vendidos) {
+      avisar('Todavía no hay números vendidos para el sorteo.', true, '#error-numeros', false);
+      return;
+    }
+    const seguro = window.confirm(
+      '¿Hacer el sorteo final ahora entre los ' + vendidos + ' números vendidos?'
+    );
+    if (!seguro) return;
+    const btn = $('#btn-sorteo');
+    btn.disabled = true;
+    try {
+      const data = await api('/api/admin/draw', { method: 'POST' });
+      renderSorteo($('#resultado-sorteo'), data.ganador, false);
+      renderSorteo($('#resultado-sorteo-resumen'), data.ganador, true);
+      avisar('Sorteo realizado: ganó el número ' + data.ganador.numero + '.');
+      await cargarOverview();
+    } catch (err) {
+      manejarError(err, '#error-numeros');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Compradores                                                      */
+  /* ---------------------------------------------------------------- */
+
+  function renderCompradores(data) {
+    const resumen = $('#compradores-resumen');
+    if (!data.total) {
+      resumen.textContent = 'Todavía no hay compradores ni participantes registrados.';
+    } else if (data.total > data.mostrados) {
+      resumen.textContent =
+        'Mostrando ' + data.mostrados + ' de ' + data.total + ' compradores (los más recientes primero).';
+    } else {
+      resumen.textContent =
+        data.total === 1 ? '1 comprador registrado.' : data.total + ' compradores registrados.';
+    }
+
+    const cont = $('#tabla-compradores');
+    const compradores = data.participantes || [];
+    if (!compradores.length) {
+      cont.innerHTML = '<div class="tabla-vacia">No se encontraron compradores.</div>';
+      return;
+    }
+
+    const filas = compradores
+      .map((p) => {
+        const nums = p.numeros && p.numeros.length
+          ? p.numeros
+              .map(
+                (n) =>
+                  '<span class="chip-premio' + (n.estado === 'vendido' ? ' producto' : '') + '">#' +
+                  esc(n.numero) + (n.estado === 'apartado' ? ' (apartado)' : '') + '</span>'
+              )
+              .join('')
+          : '—';
+        const premios = p.premios && p.premios.length
+          ? p.premios
+              .map(
+                (pr) =>
+                  '<span class="chip-premio">' + esc(pr.nombre + (pr.veces > 1 ? ' ×' + pr.veces : '')) + '</span>'
+              )
+              .join('')
+          : '—';
+        return (
+          '<tr data-id="' + esc(p.id) + '">' +
+          '<td><input class="nombre" data-campo="nombre" type="text" maxlength="60" value="' + esc(p.nombre) + '"></td>' +
+          '<td><input data-campo="telefono" type="tel" maxlength="20" value="' + esc(p.telefono) + '"></td>' +
+          '<td>' + nums + '</td>' +
+          '<td><input data-campo="giros" type="number" min="0" max="1000" step="1" value="' + esc(p.giros_disponibles) + '"></td>' +
+          '<td>' + esc(p.giros_totales) + ' giros<br>' + esc(p.premios_ganados) + ' premios</td>' +
+          '<td>' + premios + '</td>' +
+          '<td><button class="btn-admin primario" type="button" data-accion="guardar-comprador">Guardar</button></td>' +
           '</tr>'
         );
       })
@@ -408,26 +697,50 @@
 
     cont.innerHTML =
       '<table class="tabla">' +
-      '<thead><tr><th>Nombre</th><th>Teléfono</th><th>Registro</th><th>Giros</th><th>Premios ganados</th></tr></thead>' +
+      '<thead><tr><th>Nombre</th><th>Teléfono</th><th>Números</th><th>Giros disp.</th><th>Historial</th><th>Premios</th><th></th></tr></thead>' +
       '<tbody>' + filas + '</tbody>' +
       '</table>';
   }
 
-  async function cargarParticipantes() {
-    ocultarAviso('#error-participantes');
-    const q = $('#buscar-participantes').value.trim();
-    $('#participantes-resumen').textContent = 'Cargando participantes…';
+  async function cargarCompradores() {
+    ocultarAviso('#error-compradores');
+    const q = $('#buscar-compradores').value.trim();
+    $('#compradores-resumen').textContent = 'Cargando compradores…';
     try {
-      const data = await api('/api/admin/participants?q=' + encodeURIComponent(q) + '&limit=2000');
-      participantesCargados = true;
-      renderParticipantes(data);
+      const data = await api('/api/admin/participants?q=' + encodeURIComponent(q) + '&limit=1000');
+      renderCompradores(data);
     } catch (err) {
-      manejarError(err, '#error-participantes');
+      manejarError(err, '#error-compradores');
+    }
+  }
+
+  async function guardarComprador(btn) {
+    const tr = btn.closest('tr');
+    if (!tr) return;
+    const id = Number(tr.dataset.id);
+    const campo = (n) => tr.querySelector('[data-campo="' + n + '"]');
+    const body = {
+      id,
+      nombre: campo('nombre').value.trim(),
+      telefono: campo('telefono').value.trim(),
+      giros_disponibles: Number(campo('giros').value),
+    };
+    ocultarAviso('#error-compradores');
+    btn.disabled = true;
+    try {
+      await api('/api/admin/participants', { method: 'PUT', body });
+      avisar('Comprador actualizado.');
+      await cargarCompradores();
+      await cargarOverview();
+    } catch (err) {
+      manejarError(err, '#error-compradores');
+    } finally {
+      btn.disabled = false;
     }
   }
 
   async function exportarCSV() {
-    ocultarAviso('#error-participantes');
+    ocultarAviso('#error-compradores');
     try {
       const res = await fetch('/api/admin/export', { credentials: 'same-origin' });
       if (!res.ok) {
@@ -447,7 +760,7 @@
       const blob = await res.blob();
       const cd = res.headers.get('content-disposition') || '';
       const m = /filename="?([^";]+)"?/.exec(cd);
-      const nombreArchivo = m ? m[1] : 'participantes-alcosto.csv';
+      const nombreArchivo = m ? m[1] : 'compradores-gana-con-gabriela.csv';
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -456,9 +769,9 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      avisar('Descargando la lista de participantes en CSV.');
+      avisar('Descargando la lista de compradores en CSV.');
     } catch (err) {
-      avisar(err.message, true, '#error-participantes', false);
+      avisar(err.message, true, '#error-compradores', false);
     }
   }
 
@@ -472,23 +785,17 @@
     const body = {
       negocio_nombre: $('#ajuste-negocio').value.trim(),
       sorteo_texto: $('#ajuste-sorteo').value.trim(),
-      giros_base: Number($('#ajuste-giros-base').value),
-      max_giros_dia: Number($('#ajuste-max-giros').value),
+      rifa_premio: $('#ajuste-rifa-premio').value.trim(),
+      precio_numero: $('#ajuste-precio').value.trim(),
+      whatsapp: $('#ajuste-whatsapp').value.trim(),
+      datos_pago: $('#ajuste-datos-pago').value.trim(),
     };
     if (!body.negocio_nombre || !body.sorteo_texto) {
-      avisar('El nombre del negocio y el nombre del sorteo no pueden quedar vacíos.', true, '#error-ajustes', false);
+      avisar('El nombre de la marca y el nombre del sorteo no pueden quedar vacíos.', true, '#error-ajustes', false);
       return;
     }
-    if (!Number.isInteger(body.giros_base) || body.giros_base < 1) {
-      avisar('Los giros base deben ser un número entero mayor o igual a 1.', true, '#error-ajustes', false);
-      return;
-    }
-    if (!Number.isInteger(body.max_giros_dia) || body.max_giros_dia < body.giros_base) {
-      avisar('El máximo de giros por día no puede ser menor que los giros base.', true, '#error-ajustes', false);
-      return;
-    }
-    if (body.max_giros_dia > body.giros_base + 1) {
-      avisar('El máximo de giros por día solo puede ser igual a los giros base o 1 más (una ronda extra).', true, '#error-ajustes', false);
+    if (body.precio_numero !== '' && (!Number.isFinite(Number(body.precio_numero)) || Number(body.precio_numero) < 0)) {
+      avisar('El precio del número debe ser un número mayor o igual a 0, o quedar vacío.', true, '#error-ajustes', false);
       return;
     }
     const btn = $('#btn-guardar-ajustes');
@@ -497,8 +804,7 @@
       const data = await api('/api/admin/config', { method: 'PUT', body });
       if (lastOverview) lastOverview.config = data.config;
       rellenarAjustes(data.config);
-      $('#admin-negocio').textContent =
-        data.config.negocio_nombre + ' · Hoy ' + fechaDia(lastOverview ? lastOverview.dia : '');
+      await cargarOverview();
       avisar('Ajustes guardados.');
     } catch (err) {
       manejarError(err, '#error-ajustes');
@@ -514,7 +820,7 @@
   function renderQR() {
     const url = window.location.origin + '/';
     $('#qr-url').textContent = url;
-    $('#enlace-ruleta').href = url;
+    $('#enlace-rifa').href = url;
     const cont = $('#qr-contenedor');
     try {
       let qr = null;
@@ -532,7 +838,7 @@
       cont.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true });
     } catch {
       cont.innerHTML =
-        '<p class="ayuda" style="margin:0;">No se pudo dibujar el QR. Abre este enlace en el celular: <strong>' +
+        '<p class="ayuda" style="margin:0;">No se pudo dibujar el QR. Abre este enlace: <strong>' +
         esc(url) +
         '</strong></p>';
     }
@@ -542,7 +848,8 @@
   /* Navegación y eventos                                             */
   /* ---------------------------------------------------------------- */
 
-  function activarTab(nombre) {
+  async function activarTab(nombre) {
+    currentTab = nombre;
     document.querySelectorAll('.admin-tab').forEach((tab) => {
       const activo = tab.dataset.tab === nombre;
       tab.classList.toggle('activo', activo);
@@ -552,18 +859,38 @@
       panel.classList.toggle('activo', panel.id === 'panel-' + nombre);
     });
     ocultarAviso('#aviso-global');
-    if (nombre === 'participantes' && !participantesCargados) cargarParticipantes();
-    if (nombre === 'qr') renderQR();
+    try {
+      if (nombre === 'resumen') await cargarOverview();
+      if (nombre === 'numeros') {
+        await cargarOverview();
+        await cargarNumeros();
+      }
+      if (nombre === 'premios') await cargarOverview();
+      if (nombre === 'compradores') await cargarCompradores();
+      if (nombre === 'ajustes') await cargarOverview();
+      if (nombre === 'qr') renderQR();
+    } catch (err) {
+      manejarError(err, '#aviso-global');
+    }
   }
 
   function enlazar() {
     $('#form-login').addEventListener('submit', iniciarSesion);
     $('#btn-logout').addEventListener('click', cerrarSesion);
+    $('#btn-actualizar').addEventListener('click', () => activarTab(currentTab));
 
     document.querySelectorAll('.admin-tab').forEach((tab) => {
       tab.addEventListener('click', () => activarTab(tab.dataset.tab));
     });
 
+    // Resumen: confirmar/rechazar pagos
+    $('#lista-pendientes').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-accion]');
+      if (!btn) return;
+      accionPago(btn.dataset.accion, Number(btn.dataset.numero));
+    });
+
+    // Premios
     $('#lista-premios-admin').addEventListener('click', (ev) => {
       const btn = ev.target.closest('button[data-accion]');
       if (!btn) return;
@@ -572,28 +899,57 @@
       const id = Number(card.dataset.id);
       const premio = lastOverview.premios.find((p) => p.id === id);
       if (!premio) return;
-      if (btn.dataset.accion === 'guardar') {
-        guardarPremio(card, premio);
-      } else if (btn.dataset.accion === 'eliminar') {
-        eliminarPremio(premio);
+      if (btn.dataset.accion === 'guardar') guardarPremio(card, premio);
+      else if (btn.dataset.accion === 'eliminar') eliminarPremio(premio);
+    });
+    $('#form-nuevo-premio').addEventListener('submit', agregarPremio);
+
+    // Números
+    $('#btn-buscar-numeros').addEventListener('click', cargarNumeros);
+    $('#buscar-numeros').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        cargarNumeros();
       }
     });
-
-    $('#form-nuevo-premio').addEventListener('submit', agregarPremio);
-    $('#form-ajustes').addEventListener('submit', guardarAjustes);
-    $('#btn-buscar').addEventListener('click', cargarParticipantes);
-    $('#btn-exportar').addEventListener('click', exportarCSV);
-    $('#buscar-participantes').addEventListener('input', () => {
-      clearTimeout(buscarTimer);
-      buscarTimer = setTimeout(cargarParticipantes, 350);
+    $('#filtro-estado').addEventListener('change', cargarNumeros);
+    $('#tabla-numeros').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-accion]');
+      if (!btn) return;
+      const numero = Number(btn.dataset.numero);
+      if (btn.dataset.accion === 'manual-preset') {
+        $('#manual-numero').value = String(numero);
+        $('#manual-nombre').focus();
+        $('#form-manual').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      accionPago(btn.dataset.accion, numero);
     });
-    $('#buscar-participantes').addEventListener('keydown', (ev) => {
+    $('#form-manual').addEventListener('submit', enviarManual);
+    $('#btn-importar').addEventListener('click', importarLista);
+    $('#btn-sorteo').addEventListener('click', hacerSorteo);
+
+    // Compradores
+    $('#btn-buscar-compradores').addEventListener('click', cargarCompradores);
+    $('#buscar-compradores').addEventListener('input', () => {
+      clearTimeout(buscarTimer);
+      buscarTimer = setTimeout(cargarCompradores, 350);
+    });
+    $('#buscar-compradores').addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
         clearTimeout(buscarTimer);
-        cargarParticipantes();
+        cargarCompradores();
       }
     });
+    $('#tabla-compradores').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-accion="guardar-comprador"]');
+      if (btn) guardarComprador(btn);
+    });
+    $('#btn-exportar').addEventListener('click', exportarCSV);
+
+    // Ajustes y QR
+    $('#form-ajustes').addEventListener('submit', guardarAjustes);
     $('#btn-imprimir-qr').addEventListener('click', () => window.print());
   }
 
@@ -610,6 +966,14 @@
       mostrarLogin();
       avisar(err.message, true, '#error-login', false);
     }
+
+    // Actualiza los contadores de tiempo restante de los apartados.
+    setInterval(() => {
+      document.querySelectorAll('.restante-apartado').forEach((el) => {
+        const texto = 'Vence en ' + tiempoRestante(el.dataset.expira);
+        if (el.textContent !== texto) el.textContent = texto;
+      });
+    }, 1000);
   }
 
   if (document.readyState === 'loading') {
