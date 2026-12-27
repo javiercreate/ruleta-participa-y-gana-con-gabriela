@@ -1360,6 +1360,60 @@ body.admin {
   gap: 6px;
 }
 
+.mosaico-num.activo {
+  background: var(--rosa-claro);
+  box-shadow: 0 0 0 3px var(--rosa);
+}
+
+.mosaico-num.mosaico-apartado.activo {
+  background: var(--dorado);
+}
+
+.mosaico-num.mosaico-vendido.activo {
+  background: var(--plateado);
+}
+
+.mosaico-detalle {
+  position: sticky;
+  bottom: 10px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 2px solid var(--negro);
+  border-radius: 14px;
+  background: var(--blanco);
+  box-shadow: 0 3px 0 var(--negro);
+}
+
+.mosaico-detalle[hidden] {
+  display: none;
+}
+
+.mosaico-detalle-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+
+.mosaico-detalle-fila .numero-grande {
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.mosaico-detalle-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .mosaico-num {
   aspect-ratio: 1 / 1;
   min-width: 0;

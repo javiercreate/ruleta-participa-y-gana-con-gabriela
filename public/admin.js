@@ -250,7 +250,7 @@
           '<strong>Número ' + esc(p.numero) + ' · ' + esc(p.nombre) + '</strong>' +
           '<span>Teléfono: ' + esc(p.telefono) + '</span>' +
           '<span>Apartado: ' + esc(fechaCorta(p.apartado_en)) + '</span>' +
-          '<span class="restante-apartado" data-expira="' + esc(p.expira_en) + '">Vence en ' + esc(tiempoRestante(p.expira_en)) + '</span>' +
+          'Vence en <span class="restante-apartado" data-expira="' + esc(p.expira_en) + '">' + esc(tiempoRestante(p.expira_en)) + '</span>' +
           '</div>' +
           '<div class="pendiente-acciones">' +
           '<button class="btn-admin primario" type="button" data-accion="confirmar" data-numero="' + esc(p.numero) + '">Confirmar pago</button>' +
@@ -536,9 +536,63 @@
       '<span><i class="punto libre"></i>Libre</span>' +
       '<span><i class="punto apartado"></i>Apartado</span>' +
       '<span><i class="punto vendido"></i>Vendido</span>' +
-      '<span class="mosaico-pista">Toca un número libre para venderlo a mano, o uno apartado o vendido para ver su detalle.</span>' +
+      '<span class="mosaico-pista">Toca un número para ver su estado y sus acciones.</span>' +
       '</div>' +
+      '<div id="mosaico-detalle" class="mosaico-detalle" aria-live="polite" hidden></div>' +
       '<div class="mosaico-numeros">' + botones + '</div>';
+  }
+
+  function cerrarDetalleMosaico() {
+    const cont = $('#tabla-numeros');
+    const caja = cont.querySelector('#mosaico-detalle');
+    if (caja) {
+      caja.hidden = true;
+      caja.innerHTML = '';
+    }
+    cont.querySelectorAll('.mosaico-num.activo').forEach((el) => el.classList.remove('activo'));
+  }
+
+  function mostrarDetalleMosaico(numero) {
+    const cont = $('#tabla-numeros');
+    const caja = cont.querySelector('#mosaico-detalle');
+    const n = ultimosNumeros.find((x) => Number(x.numero) === Number(numero));
+    if (!caja || !n) return;
+    cont.querySelectorAll('.mosaico-num.activo').forEach((el) => el.classList.remove('activo'));
+    cont.querySelectorAll('.mosaico-num[data-numero="' + Number(numero) + '"]').forEach((el) => el.classList.add('activo'));
+
+    let info = '';
+    let acciones = '';
+    if (n.estado === 'apartado') {
+      info =
+        '<span>Vence en <span class="restante-apartado" data-expira="' + esc(n.expira_en) + '">' +
+        esc(tiempoRestante(n.expira_en)) + '</span></span>';
+      acciones =
+        '<div class="fila-acciones">' +
+        '<button class="btn-admin primario" type="button" data-accion="confirmar" data-numero="' + esc(n.numero) + '">Confirmar</button>' +
+        '<button class="btn-admin peligro" type="button" data-accion="rechazar" data-numero="' + esc(n.numero) + '">Rechazar</button>' +
+        '</div>';
+    } else if (n.estado === 'vendido') {
+      info =
+        '<span>Vendido: ' + esc(fechaCorta(n.vendido_en)) +
+        (n.origen === 'manual' ? ' <span class="etiqueta">Data vieja</span>' : '') + '</span>';
+    } else {
+      info = '<span>Número libre.</span>';
+      acciones =
+        '<button class="btn-admin" type="button" data-accion="manual-preset" data-numero="' + esc(n.numero) + '">Vender a mano</button>';
+    }
+
+    caja.innerHTML =
+      '<div class="mosaico-detalle-fila">' +
+      '<strong class="numero-grande">' + esc(n.numero) + '</strong>' +
+      '<span class="chip-estado ' + esc(n.estado) + '">' + esc(n.estado) + '</span>' +
+      (n.nombre ? '<span><b>Nombre:</b> ' + esc(n.nombre) + '</span>' : '') +
+      (n.telefono ? '<span><b>Teléfono:</b> ' + esc(n.telefono) + '</span>' : '') +
+      info +
+      '</div>' +
+      '<div class="mosaico-detalle-acciones">' + acciones +
+      '<button class="btn-admin" type="button" data-accion="cerrar-detalle">Cerrar</button>' +
+      '</div>';
+    caja.hidden = false;
   }
 
   function activarVistaNumeros(vista) {
@@ -977,19 +1031,15 @@
       if (!btn) return;
       const numero = Number(btn.dataset.numero);
       if (btn.dataset.accion === 'tile') {
-        if (btn.dataset.estado === 'libre') {
-          $('#manual-numero').value = String(numero);
-          $('#manual-nombre').focus();
-          $('#form-manual').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else {
-          $('#buscar-numeros').value = String(numero);
-          activarVistaNumeros('listado');
-          cargarNumeros();
-          $('#tabla-numeros').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        mostrarDetalleMosaico(numero);
+        return;
+      }
+      if (btn.dataset.accion === 'cerrar-detalle') {
+        cerrarDetalleMosaico();
         return;
       }
       if (btn.dataset.accion === 'manual-preset') {
+        cerrarDetalleMosaico();
         $('#manual-numero').value = String(numero);
         $('#manual-nombre').focus();
         $('#form-manual').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1047,7 +1097,7 @@
     // Actualiza los contadores de tiempo restante de los apartados.
     setInterval(() => {
       document.querySelectorAll('.restante-apartado').forEach((el) => {
-        const texto = 'Vence en ' + tiempoRestante(el.dataset.expira);
+        const texto = tiempoRestante(el.dataset.expira);
         if (el.textContent !== texto) el.textContent = texto;
       });
     }, 1000);
