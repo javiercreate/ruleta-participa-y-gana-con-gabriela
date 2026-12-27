@@ -3,10 +3,7 @@ compatibility_date = "2026-12-01"
 pages_build_output_dir = "public"
 
 # Base de datos D1 propia de Gana con Gabriela (separada de la de Alcosto).
-# PENDIENTE: cuando crees la base en Cloudflare con
-#   npx wrangler d1 create rifa-gana-con-gabriela
-# reemplaza este valor por el database_id que te devuelva el comando.
 [[d1_databases]]
 binding = "DB"
 database_name = "rifa-gana-con-gabriela"
-database_id = "PENDIENTE-DE-CREAR"
+database_id = "8f31ab52-ad93-4661-a48c-c85629ea3adc"
